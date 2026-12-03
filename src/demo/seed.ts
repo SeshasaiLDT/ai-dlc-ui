@@ -1,4 +1,5 @@
 /** Seeded tasks that show states a single click cannot produce: partial failure and approval. */
+import type { Revision } from '../platform/extensions';
 import type { DurableStep, Execution, TaskRecord } from '../platform/types';
 import { seedArtifact } from './artifacts';
 import { SAMPLE_PATCH, sampleOutput } from './outputs';
@@ -165,3 +166,52 @@ export const seedApproval = (): StoredApproval => ({
   task_id: 'task-approval',
   artifact_ids: ['artifact-diff', 'artifact-verdict'],
 });
+
+export function seedRevision(initiativeId: string, name: string): Revision {
+  const policy = (enabled: boolean, approval = false) => ({
+    enabled,
+    human_approval_required: approval,
+  });
+  return {
+    revision: 1,
+    reason: 'created',
+    source_revision: null,
+    created_at: '2026-12-01T08:00:00.000Z',
+    profile: {
+      schema_version: '1.0',
+      initiative: { id: initiativeId, name, description: 'Fictional demo configuration.' },
+      integrations: {
+        jira: { enabled: true, projects: ['DEMO'] },
+        servicenow: { enabled: false },
+        git: {
+          enabled: true,
+          provider: 'github',
+          repositories: [
+            {
+              id: 'atlas-travel-api',
+              owner: 'example-org',
+              name: 'atlas-travel-api',
+              default_branch: 'main',
+              access: 'read_write',
+            },
+          ],
+        },
+      },
+      policies: {
+        code_analysis: policy(true),
+        code_generation: policy(true),
+        git_write: policy(true, true),
+        jira_write: policy(false),
+        servicenow_write: policy(false),
+      },
+      defaults: {
+        model_roles: {
+          routing: 'routing',
+          reasoning: 'standard_reasoning',
+          complex_reasoning: 'deep_reasoning',
+          reviewer: 'independent_reviewer',
+        },
+      },
+    },
+  };
+}

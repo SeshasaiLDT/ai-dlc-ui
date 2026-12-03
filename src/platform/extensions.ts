@@ -41,7 +41,78 @@ export interface ToolApproval {
   can_decide: boolean;
 }
 
+export interface Repository {
+  id: string;
+  owner: string | null;
+  name: string;
+  default_branch: string;
+  access: 'read_only' | 'read_write';
+}
+
+type OperationPolicy = { enabled: boolean; human_approval_required: boolean };
+
+/** The edited subset of the platform's Initiative Profile 1.0. */
+export interface InitiativeProfile {
+  schema_version: string;
+  initiative: { id: string; name: string; description?: string | null };
+  integrations: {
+    jira: { enabled: boolean; projects: string[] };
+    servicenow: { enabled: boolean };
+    git: { enabled: boolean; provider: string | null; repositories: Repository[] };
+  };
+  policies: Record<
+    'code_analysis' | 'code_generation' | 'git_write' | 'jira_write' | 'servicenow_write',
+    OperationPolicy
+  >;
+  defaults: {
+    model_roles: Record<'routing' | 'reasoning' | 'complex_reasoning' | 'reviewer', string>;
+  };
+}
+
+export interface Revision {
+  revision: number;
+  reason: 'created' | 'updated' | 'rollback';
+  source_revision: number | null;
+  created_at: string;
+  profile: InitiativeProfile;
+}
+
+export interface Configuration {
+  current: Revision;
+  revisions: Revision[];
+  memberships: { principal_id: string; roles: string[]; enabled: boolean }[];
+}
+
+export interface ValidationFinding {
+  code: string;
+  severity: 'error' | 'warning' | 'info';
+  path: string | null;
+  message: string;
+}
+
+export interface ValidationReport {
+  findings: ValidationFinding[];
+  validated_at: string;
+}
+
+type ForInitiative = { initiative_id: string };
+
 export interface Extensions {
+  admin?: {
+    get(token: string, request: ForInitiative): Promise<Configuration>;
+    validate(
+      token: string,
+      request: ForInitiative & { profile: InitiativeProfile },
+    ): Promise<ValidationReport>;
+    activate(
+      token: string,
+      request: ForInitiative & { profile: InitiativeProfile; expected_revision: number },
+    ): Promise<Revision>;
+    rollback(
+      token: string,
+      request: ForInitiative & { target_revision: number; expected_revision: number },
+    ): Promise<Revision>;
+  };
   approvals?: {
     list(token: string, request: { initiative_id: string }): Promise<ToolApproval[]>;
     decide(

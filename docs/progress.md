@@ -10,7 +10,7 @@ Branch `AIDLC-10-enterprise-ai-dlc-ui`, base `develop` (created from `main` at `
 | AIDLC-79 Ask AI-DLC                      | done    |               |
 | AIDLC-80 Task progress and artifacts     | done    |               |
 | AIDLC-81 Approvals                       | done    |               |
-| AIDLC-82 Administration                  | pending |               |
+| AIDLC-82 Administration                  | done    |               |
 | AIDLC-83 Accessibility and responsive    | pending |               |
 
 Validation: `npm run check`.

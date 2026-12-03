@@ -4,6 +4,7 @@ import { PlatformError } from '../platform/errors';
 import type { Transport } from '../platform/client';
 import type { Runtime } from '../runtime';
 import { INITIATIVES, PERSONAS } from './data';
+import { demoAdmin } from './admin';
 import { demoApprovals, signOffOperations } from './approvals';
 import { artifactOperations } from './artifacts';
 import { workspaceOperations } from './operations';
@@ -73,6 +74,7 @@ export function createDemoRuntime(): Runtime {
     auth: demoAuth(),
     transport: demoTransport,
     ext: {
+      admin: demoAdmin,
       approvals: demoApprovals,
       // A fixed plan, not a router: the demo does not interpret the words it is given.
       routing: {

@@ -10,7 +10,8 @@ import type {
   TaskRecord,
   Workspace,
 } from '../platform/types';
-import type { ToolApproval } from '../platform/extensions';
+import type { Revision, ToolApproval } from '../platform/extensions';
+import { seedRevision } from './seed';
 import { PlatformError } from '../platform/errors';
 import { GRANTS, PERSONAS, type Persona } from './data';
 import { seedApproval, seedTasks } from './seed';
@@ -24,6 +25,7 @@ export interface StoredArtifact {
 export type StoredApproval = Omit<ToolApproval, 'can_decide'> & { initiative_id: string };
 
 export interface DemoState {
+  revisions: Record<string, Revision[]>;
   approvals: StoredApproval[];
   artifacts: StoredArtifact[];
   sequence: number;
@@ -65,6 +67,10 @@ function initial(): DemoState {
     audit: [],
     artifacts: [],
     approvals: [seedApproval()],
+    revisions: {
+      'atlas-travel': [seedRevision('atlas-travel', 'Atlas Travel')],
+      'field-operations': [seedRevision('field-operations', 'Field Operations')],
+    },
     sessions: [],
     events: [],
     tasks: [],
