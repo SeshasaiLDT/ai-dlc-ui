@@ -24,6 +24,20 @@ const MESSAGES: Record<string, string> = {
   workspace_archived: 'This workspace is archived and read-only.',
   agent_not_found: 'No capability is currently available to run this.',
   execution_busy: 'This task is already being worked on.',
+  stale_approval: 'This approval changed since you opened it. Reload to see its current state.',
+  approval_already_decided: 'This approval has already been decided.',
+  approval_not_found: 'That approval was not found, or you do not have access to it.',
+  validation_failed: 'The platform found errors in this configuration. Validate to see them.',
+  stale_membership: 'This member was changed by someone else. Reload and try again.',
+  cannot_modify_self: 'You cannot change your own membership.',
+  invalid_role: 'That role cannot be assigned here.',
+  audit_unavailable: 'The audit trail is unavailable, so nothing was changed.',
+  routing_needs_input:
+    'Auto needs more detail to run this. Choose an action and fill in its fields.',
+  routing_unresolved: 'Auto could not tell which capability fits. Choose an action instead.',
+  routing_unavailable: 'The capability Auto selected is not available right now.',
+  routing_denied: 'Your account is not allowed to run what Auto selected.',
+  routing_invalid: 'Auto could not understand that request. Rephrase it or choose an action.',
   network: 'The platform could not be reached. The outcome of the request is unknown.',
 };
 

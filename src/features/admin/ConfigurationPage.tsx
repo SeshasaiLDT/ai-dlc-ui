@@ -21,11 +21,11 @@ export function ConfigurationPage() {
         <>
           <Unavailable
             title="Initiative configuration"
-            dependency="initiative.get, initiative.validate, initiative.activate, initiative.revisions and initiative.rollback operations"
+            dependency="initiative.get, initiative.validate, initiative.activate and initiative.revisions operations"
           />
           <Unavailable
             title="Membership management"
-            dependency="a membership mutation service and operations; the platform's membership repository is read-only"
+            dependency="the membership.list and membership.set operations"
           />
           <p>Audit history is available from the platform.</p>
         </>
@@ -46,20 +46,114 @@ function Administration() {
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <>
-      <FixtureTag />
+      {runtime.mode === 'demo' ? <FixtureTag /> : null}
       <Editor latest={query.data.current} reload={() => query.refetch()} />
       <History configuration={query.data} />
+      <Memberships configuration={query.data} />
+    </>
+  );
+}
+
+const ASSIGNABLE_ROLES = ['viewer', 'analyst', 'developer', 'reviewer', 'initiative_admin'];
+
+function Memberships({ configuration }: { configuration: Configuration }) {
+  const { initiativeId } = useInitiative();
+  const { runtime } = usePlatform();
+  const { token } = useSession();
+  const client = useQueryClient();
+  const setMember = runtime.ext.admin?.setMember;
+  const [principal, setPrincipal] = useState('');
+  const [role, setRole] = useState('developer');
+  const [enabled, setEnabled] = useState(true);
+  const existing = configuration.memberships.find((item) => item.principal_id === principal.trim());
+  const save = useMutation({
+    mutationFn: () =>
+      setMember!(token, {
+        initiative_id: initiativeId,
+        principal_id: principal.trim(),
+        roles: [role],
+        enabled,
+        expected_etag: existing?.etag,
+      }),
+    onSuccess: () => {
+      setPrincipal('');
+      return client.invalidateQueries({ queryKey: [initiativeId, 'configuration'] });
+    },
+  });
+  if (configuration.managesMembers === false) {
+    return (
+      <>
+        <h2>Memberships</h2>
+        <p>Your role does not include membership management.</p>
+      </>
+    );
+  }
+  return (
+    <>
       <h2>Memberships</h2>
-      <p>Read-only: the platform has no operation to change memberships.</p>
       <ul className="rows">
-        {query.data.memberships.map((member) => (
+        {configuration.memberships.map((member) => (
           <li key={member.principal_id}>
             <span>{member.principal_id}</span>
             <span>{member.roles.join(', ').replaceAll('_', ' ')}</span>
             <span className="meta">{member.enabled ? 'Enabled' : 'Disabled'}</span>
+            {setMember ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPrincipal(member.principal_id);
+                  setRole(member.roles[0] ?? 'viewer');
+                  setEnabled(member.enabled);
+                }}
+              >
+                Edit {member.principal_id}
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>
+      {setMember ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (principal.trim() && !save.isPending) save.mutate();
+          }}
+        >
+          <h3>Add or change a member</h3>
+          <label htmlFor="member-id">Member ID</label>
+          <input
+            id="member-id"
+            value={principal}
+            onChange={(event) => setPrincipal(event.target.value)}
+          />
+          <label htmlFor="member-role">Role</label>
+          <select id="member-role" value={role} onChange={(event) => setRole(event.target.value)}>
+            {ASSIGNABLE_ROLES.map((item) => (
+              <option key={item} value={item}>
+                {item.replaceAll('_', ' ')}
+              </option>
+            ))}
+          </select>
+          <label>
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(event) => setEnabled(event.target.checked)}
+            />{' '}
+            Enabled
+          </label>
+          <button type="submit" disabled={!principal.trim() || save.isPending}>
+            Save member
+          </button>
+          {save.error ? (
+            <p className="state state-error" role="alert">
+              {describeError(save.error)}
+            </p>
+          ) : null}
+        </form>
+      ) : (
+        <p>Read-only: this deployment offers no membership changes.</p>
+      )}
     </>
   );
 }
@@ -194,7 +288,7 @@ function History({ configuration }: { configuration: Configuration }) {
   const [target, setTarget] = useState<number | null>(null);
   const rollback = useMutation({
     mutationFn: (revision: number) =>
-      runtime.ext.admin!.rollback(token, {
+      runtime.ext.admin!.rollback!(token, {
         initiative_id: initiativeId,
         target_revision: revision,
         expected_revision: configuration.current.revision,
@@ -212,16 +306,18 @@ function History({ configuration }: { configuration: Configuration }) {
               {item.source_revision ? ` of ${item.source_revision}` : ''}
             </span>
             <span className="meta">{formatTime(item.created_at)}</span>
-            <details>
-              <summary>View revision {item.revision}</summary>
-              <TextView
-                text={JSON.stringify(item.profile, null, 2)}
-                label={`Revision ${item.revision} configuration`}
-              />
-            </details>
+            {item.profile ? (
+              <details>
+                <summary>View revision {item.revision}</summary>
+                <TextView
+                  text={JSON.stringify(item.profile, null, 2)}
+                  label={`Revision ${item.revision} configuration`}
+                />
+              </details>
+            ) : null}
             {item.revision === configuration.current.revision ? (
               <span className="tag">Current</span>
-            ) : (
+            ) : runtime.ext.admin?.rollback ? (
               <button
                 type="button"
                 onClick={() => {
@@ -231,7 +327,7 @@ function History({ configuration }: { configuration: Configuration }) {
               >
                 Roll back to revision {item.revision}
               </button>
-            )}
+            ) : null}
           </li>
         ))}
       </ul>

@@ -4,6 +4,19 @@ import { visibleWorkspace, type Handler } from './access';
 import { fail, nextId, now, record } from './store';
 
 export const workspaceOperations: Record<string, Handler> = {
+  'access.get': ({ grant, initiativeId }) => ({
+    initiative_id: initiativeId,
+    initiative_name: initiativeId,
+    initiative_revision: 1,
+    roles: [grant.role],
+    capabilities: grant.capabilities,
+    tool_permissions: [],
+    admin_permissions: [],
+    can_create_workspace: grant.capabilities.length > 0,
+    can_decide_approvals: grant.approver,
+    can_manage_configuration: grant.policyAdmin,
+    can_manage_memberships: false,
+  }),
   'workspace.list': ({ state, persona, initiativeId }, request) => ({
     items: state.workspaces.filter(
       (item) =>

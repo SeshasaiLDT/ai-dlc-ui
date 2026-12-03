@@ -1,7 +1,10 @@
 # Screen to platform contract map
 
-Checked against `ai-dlc-platform` `develop` at `89b3c7d` (Epic AIDLC-8 PR #48 and Epic AIDLC-9
-PR #49 merged). The platform is a reference only; this repository does not change it.
+Checked against `ai-dlc-platform` branch `AIDLC-10-platform-ui-integration` (Epic AIDLC-10: the
+console operations in `docs/architecture/console-operations.md`), on top of `develop` with Epic
+AIDLC-8 and Epic AIDLC-9 merged. **The platform PR must land first**: without it the operations in
+the second table answer `404`/`503` and those screens say so. This repository does not change the
+platform.
 
 ## Transport
 
@@ -19,7 +22,7 @@ PR #49 merged). The platform is a reference only; this repository does not chang
 
 | Screen                  | Operation                                                                                  | Request (besides `initiative_id`)                                                          | Response                           | Who the server allows                                            |
 | ----------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------- | ---------------------------------------------------------------- |
-| Initiative access check | `workspace.list`                                                                           | `limit: 1`                                                                                 | `Page<Workspace>`                  | enabled members                                                  |
+| Workspace list (access) | `workspace.list`                                                                           | `limit: 1`                                                                                 | `Page<Workspace>`                  | enabled members                                                  |
 | Workspace list          | `workspace.list`                                                                           | `scope` mine/initiative, `status`, `limit`, `cursor`                                       | `Page<Workspace>`                  | members                                                          |
 | Create workspace        | `workspace.create`                                                                         | `name`, `description`, `visibility`                                                        | `Workspace`                        | members with a capability                                        |
 | Open workspace          | `workspace.open`                                                                           | `workspace_id`                                                                             | `{workspace, tasks, sessions}`     | owner, or members if shared                                      |
@@ -42,37 +45,71 @@ All take `objective`. Extra required fields: Analyze Impact `change_description`
 `repository_id`; Verify `subject_artifact_id` and `acceptance_criteria[{criterion_id, statement}]`.
 Investigate accepts `symptom`.
 
-## Not available over HTTP (backend dependencies)
+## Console operations (Epic AIDLC-10)
 
-In platform mode the UI shows each of these as unavailable and performs no substitute write. The
-demo build supplies clearly labelled fixtures for some of them.
+Added by the platform for this UI. Each is authorized by the server on every call, scoped to
+`initiative_id`, and answers `503 <service>_not_configured` where a deployment omits the service.
+Adapters: `src/platform/httpExtensions.ts` and `src/app/useAccess.ts`.
 
-| Need                                  | What exists in the platform                                                       | Missing                                                                                                                                                 |
-| ------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Browser sign-in                       | `AuthenticationService` and a provider port                                       | A deployed identity provider and a production `AuthenticationProvider` adapter                                                                          |
-| Who am I, my roles                    | `MembershipRepository`, role policy                                               | An operation returning the principal and permissions for an initiative                                                                                  |
-| List my initiatives                   | `MembershipRepository.list_memberships`, `InitiativeRegistry.list`                | `initiative.list` filtered by membership. Until then users enter an initiative ID, which the server verifies                                            |
-| Auto routing                          | `DeterministicRouter`, classifier fallback                                        | An operation that routes or plans from free text and returns the selected capability or workflow                                                        |
-| Pending tool approvals                | `ApprovalRepository.list_pending/get`, `ApprovalService.approve/reject`           | `approval.list`, `approval.get`, `approval.approve`, `approval.reject`. The record has no reason or diff/evidence reference; both are needed for review |
-| Reject an artifact                    | `artifact.approve` only                                                           | A recorded rejection                                                                                                                                    |
-| Initiative configuration              | `InitiativeRegistry` (update, revisions, rollback), `InitiativeValidationService` | `initiative.get`, `initiative.validate`, `initiative.activate` with `expected_revision`, `initiative.revisions`, `initiative.rollback`                  |
-| Memberships                           | Read-only `MembershipRepository`                                                  | A membership mutation service and its operations                                                                                                        |
-| Repository and artifact store choices | Initiative Profile                                                                | Readable through `initiative.get`; until then users type logical IDs                                                                                    |
-| Workspace search                      | Cursor-paged listing                                                              | Server-side search. The UI filters only the workspaces it has loaded                                                                                    |
-| Cross-workspace task history          | `task.list` per workspace                                                         | An initiative-wide task query                                                                                                                           |
+| Ticket | Screen                    | Operation                                    | Request (besides `initiative_id`)                   | Notable errors                                                                           |
+| ------ | ------------------------- | -------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 77     | Initiative directory      | `initiative.list`                            | none (the caller is the authenticated principal)    | none; non-members get an empty list                                                      |
+| 78     | Navigation, screen guards | `access.get`                                 | none                                                | `403` for a non-member. `can_*` flags decide what is shown; they are not the enforcement |
+| 79     | Ask, Auto                 | `route.resolve`                              | `content`, optional `workflow_ids`, `known_inputs`  | Outcomes `routed`, `needs_input`, `unresolved`, `unavailable`, `denied`, `invalid`       |
+| 81     | Approvals                 | `approval.list`, `approval.get`              | `approval_id` for get                               | `404 approval_not_found` (also for another initiative's approval), `403`                 |
+| 81     | Approvals                 | `approval.approve`, `approval.reject`        | `approval_id`, `expected_version`                   | `409 stale_approval`, `409 approval_already_decided`, `403`                              |
+| 82     | Configuration             | `initiative.get`, `initiative.revisions`     | none                                                | `403` without policy management                                                          |
+| 82     | Configuration             | `initiative.validate`, `initiative.activate` | `profile`; `expected_revision` for activate         | `409 stale_revision`, `409 validation_failed`, `503 audit_unavailable`                   |
+| 82     | Configuration             | `membership.list`, `membership.set`          | `principal_id`, `roles`, `enabled`, `expected_etag` | `409 stale_membership`, `400 invalid_role`, `409 cannot_modify_self`                     |
 
-## How the UI learns administration access
+Behaviours the screens rely on:
 
-There is no operation that returns the caller's permissions, so the UI asks for one audit event
-(`audit.list`, `limit: 1`) and shows administration only if the server answers. Every
-administration request is still authorized by the server. For non-administrators the probe is a
-refused request, and a deployment that records authorization denials will see it once per session
-and initiative. A permissions operation would remove the probe.
+- **Auto** runs the platform's router (`route.resolve`). The UI never interprets the words. A
+  `routed` answer becomes one plan step with the inputs the server named, and goes through the same
+  `task.submit_plan` / `task.start` / `task.resume` path as an explicit action. Every other outcome
+  is shown as a plain message and nothing is created. Explicit actions skip routing.
+- **Tool approvals** are separate from artifact sign-off (`artifact.approve`) and from verification
+  verdicts. The queue lists what is pending; a decided request is read by ID so its record stays
+  visible. The decision applies to the `version` the reviewer saw, or not at all.
+- **Configuration**: activation is revalidated on the server. History lists revisions, newest first,
+  and the content of the current one. There is no rollback operation, so the UI offers none.
+- **Memberships**: a record changes only against the `etag` the editor saw. A caller without
+  membership management gets `403` for the list and the UI shows that plainly.
+- Provider credentials, secrets and raw connector settings are never returned. Configuration shows
+  logical repository, tool and model settings only.
+
+## Still not available over HTTP (backend dependencies)
+
+In platform mode the UI shows each of these as unavailable and performs no substitute write.
+
+| Need                         | What exists in the platform                 | Missing                                                                |
+| ---------------------------- | ------------------------------------------- | ---------------------------------------------------------------------- |
+| Browser sign-in              | `AuthenticationService` and a provider port | A deployed identity provider and a production `AuthenticationProvider` |
+| Durable memberships          | In-memory `MembershipRepository` only       | A DynamoDB membership store; `membership.set` needs one in production  |
+| Configuration rollback       | `InitiativeRegistry.rollback`               | An operation with revision control and audit; the UI offers no button  |
+| Older revision content       | `InitiativeRegistry.list_revisions`         | `initiative.revisions` returns metadata only                           |
+| Reject an artifact           | `artifact.approve` only                     | A recorded rejection (Jira AIDLC-81 says it is not required)           |
+| Multi-step Auto plans        | The planner accepts caller-built plans      | A planner that produces several steps from free text                   |
+| Diff attached to an approval | Evidence through artifact references        | A diff artifact kind written by the implementation agent               |
+| Workspace search             | Cursor-paged listing                        | Server-side search. The UI filters only the workspaces it has loaded   |
+| Cross-workspace task history | `task.list` per workspace                   | An initiative-wide task query                                          |
+
+## How the UI learns access
+
+`access.get` returns the caller's roles, capabilities and the four `can_*` flags for one initiative,
+computed from the current membership on every call. The UI uses it to decide which screens to show
+and caches it for a minute. Every request is still authorized by the server, so a stale answer can
+hide or show a button but cannot grant anything. The earlier audit-list probe is gone.
 
 ## What has been verified
 
-`npm run test:platform` drives the UI against the real platform host and services at the commit
-above, with in-process AWS doubles, fixed test identities and a stub capability agent. It covers
-workspaces, all five guided actions through the real capability input contracts, task status and
-trace, artifact display and sign-off, audit history and denied roles. Not verified: a deployed
-environment, a real identity provider, real capability agents and their output shapes.
+- `npm run check`: lint, format, types, unit tests (including the adapters in
+  `src/platform/httpExtensions.test.ts`) and the production build.
+- `npm run test:e2e`: offline browser tests with demo fixtures (labelled in the UI).
+- `npm run test:platform`: the UI against the real platform host with a stub capability agent.
+- `npm run test:fullstack`: the UI against the real host, orchestrator, persisted task flow and
+  hosted capability agents, with doubles only at the edges. See `docs/full-stack-e2e.md`.
+
+Not verified: a deployed environment, a real identity provider, real model providers and enterprise
+connectors, and the three capability agents the suite does not host (Code Analysis, Implementation,
+Verification).

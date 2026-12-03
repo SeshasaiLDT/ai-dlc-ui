@@ -301,10 +301,25 @@ export interface Operations {
   'artifact.body': { request: OnArtifact; response: ArtifactBody };
   'artifact.lineage': { request: OnArtifact; response: ArtifactLineage };
   'artifact.approve': { request: OnArtifact; response: ArtifactView };
+  'access.get': { request: InInitiative; response: AccessView };
   'audit.list': {
     request: InInitiative & Paged & { day?: string; target_type?: string; target_id?: string };
     response: Page<AuditEvent>;
   };
+}
+
+export interface AccessView {
+  initiative_id: string;
+  initiative_name: string;
+  initiative_revision: number;
+  roles: string[];
+  capabilities: string[];
+  tool_permissions: string[];
+  admin_permissions: string[];
+  can_create_workspace: boolean;
+  can_decide_approvals: boolean;
+  can_manage_configuration: boolean;
+  can_manage_memberships: boolean;
 }
 
 export type OperationName = keyof Operations;

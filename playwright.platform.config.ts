@@ -16,7 +16,7 @@ export default defineConfig({
   use: { baseURL: UI, trace: 'retain-on-failure', ...devices['Desktop Chrome'] },
   webServer: [
     {
-      command: `${process.env.AIDLC_PYTHON ?? 'python3'} scripts/local-platform/serve.py`,
+      command: `"${process.env.AIDLC_PYTHON ?? 'python3'}" scripts/local-platform/serve.py`,
       url: `${API}/ping`,
       reuseExistingServer: false,
     },

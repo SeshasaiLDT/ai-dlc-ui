@@ -54,12 +54,22 @@ function ActionApprovals() {
     queryKey: [initiativeId, 'approvals'],
     queryFn: () => runtime.ext.approvals!.list(token, { initiative_id: initiativeId }),
   });
+  const wanted = params.get('approval');
+  const pendingMatch = list.data?.find((item) => item.approval_id === wanted);
+  const getOne = runtime.ext.approvals?.get;
+  // The queue holds what is waiting. A decided request is read by its ID so its record stays
+  // visible after the decision instead of vanishing from the screen.
+  const decided = useQuery({
+    queryKey: [initiativeId, 'approval', wanted],
+    enabled: !!wanted && !!list.data && !pendingMatch && !!getOne,
+    queryFn: () => getOne!(token, { initiative_id: initiativeId, approval_id: wanted! }),
+  });
   if (list.isPending) return <Loading label="Loading approvals…" />;
   if (list.error) return <ErrorState error={list.error} onRetry={() => void list.refetch()} />;
-  const selected = list.data.find((item) => item.approval_id === params.get('approval'));
+  const selected = pendingMatch ?? decided.data;
   return (
     <>
-      <FixtureTag />
+      {runtime.mode === 'demo' ? <FixtureTag /> : null}
       {!list.data.length ? <EmptyState title="Nothing is waiting for a decision." /> : null}
       <ul className="rows">
         {list.data.map((item) => (

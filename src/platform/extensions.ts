@@ -1,7 +1,8 @@
 /**
- * Capabilities the UI needs that the platform does not expose over HTTP (docs/api-contracts.md).
- * Platform mode supplies none of them, so the UI shows the gap. Only the demo build implements
- * them, with fixtures. There is deliberately no HTTP implementation to guess an API shape.
+ * Capabilities beyond the workspace/task/artifact operations (docs/api-contracts.md). Platform mode
+ * supplies them from the platform's console operations (`httpExtensions.ts`); the demo build
+ * supplies labelled fixtures. A member that is absent means the deployment does not offer it, and
+ * the screen says so instead of substituting something.
  */
 import type { PlanStep } from './types';
 
@@ -77,10 +78,23 @@ export interface Revision {
   profile: InitiativeProfile;
 }
 
+/** A history entry; older content is only present where the platform returns it. */
+export type HistoryEntry = Omit<Revision, 'profile'> & { profile?: InitiativeProfile };
+
+export interface Member {
+  principal_id: string;
+  roles: string[];
+  enabled: boolean;
+  /** Version of this member's record, sent back to change it. */
+  etag?: string;
+}
+
 export interface Configuration {
   current: Revision;
-  revisions: Revision[];
-  memberships: { principal_id: string; roles: string[]; enabled: boolean }[];
+  revisions: HistoryEntry[];
+  memberships: Member[];
+  /** False when the server withheld memberships from this caller. */
+  managesMembers?: boolean;
 }
 
 export interface ValidationFinding {
@@ -108,13 +122,29 @@ export interface Extensions {
       token: string,
       request: ForInitiative & { profile: InitiativeProfile; expected_revision: number },
     ): Promise<Revision>;
-    rollback(
+    /** Absent when the platform offers no rollback. */
+    rollback?(
       token: string,
       request: ForInitiative & { target_revision: number; expected_revision: number },
     ): Promise<Revision>;
+    /** Absent when the platform offers no membership management. */
+    setMember?(
+      token: string,
+      request: ForInitiative & {
+        principal_id: string;
+        roles: string[];
+        enabled: boolean;
+        expected_etag?: string;
+      },
+    ): Promise<void>;
   };
   approvals?: {
     list(token: string, request: { initiative_id: string }): Promise<ToolApproval[]>;
+    /** Reads one request by ID, including one that is no longer waiting. */
+    get?(
+      token: string,
+      request: { initiative_id: string; approval_id: string },
+    ): Promise<ToolApproval>;
     decide(
       token: string,
       request: {
