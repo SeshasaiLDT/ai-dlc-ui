@@ -4,7 +4,9 @@ import { PlatformError } from '../platform/errors';
 import type { Transport } from '../platform/client';
 import type { Runtime } from '../runtime';
 import { INITIATIVES, PERSONAS } from './data';
-import { operations } from './operations';
+import { artifactOperations } from './artifacts';
+import { workspaceOperations } from './operations';
+import { taskOperations } from './tasks';
 import { DEMO_EXPIRED_KEY, grantFor, load, personaFor, save } from './store';
 
 const SESSION_KEY = 'aidlc.demo.persona';
@@ -34,6 +36,8 @@ function demoAuth(): AuthAdapter {
     },
   };
 }
+
+const operations = { ...workspaceOperations, ...taskOperations, ...artifactOperations };
 
 export const demoTransport: Transport = {
   async send({ operation, request }, token) {

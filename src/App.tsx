@@ -3,10 +3,13 @@ import { RequireSession } from './app/guards';
 import { PlatformProvider } from './app/PlatformContext';
 import { adminNav, everydayNav } from './app/nav';
 import { EmptyState } from './components/states';
+import { ArtifactPage } from './features/artifacts/ArtifactPage';
 import { AskPage } from './features/ask/AskPage';
 import { InitiativesPage } from './features/initiatives/InitiativesPage';
 import { InitiativeLayout } from './features/shell/InitiativeLayout';
 import { SignInCallback, SignInPage } from './features/shell/SignInPage';
+import { HistoryPage } from './features/tasks/HistoryPage';
+import { TaskPage } from './features/tasks/TaskPage';
 import { WorkspacePage } from './features/workspaces/WorkspacePage';
 import { WorkspacesPage } from './features/workspaces/WorkspacesPage';
 import type { Runtime } from './runtime';
@@ -30,8 +33,10 @@ export function AppRoutes() {
           <Route path="workspaces" element={<WorkspacesPage />} />
           <Route path="workspaces/:workspaceId" element={<WorkspacePage />} />
           <Route path="ask" element={<AskPage />} />
-          <Route path="workspaces/:workspaceId/tasks/:taskId" element={<Pending title="Task" />} />
-          {[...everydayNav.slice(2), ...adminNav].map((item) => (
+          <Route path="workspaces/:workspaceId/tasks/:taskId" element={<TaskPage />} />
+          <Route path="workspaces/:workspaceId/artifacts/:artifactId" element={<ArtifactPage />} />
+          <Route path="tasks" element={<HistoryPage />} />
+          {[...everydayNav.slice(3), ...adminNav].map((item) => (
             <Route key={item.id} path={item.path} element={<Pending title={item.label} />} />
           ))}
         </Route>

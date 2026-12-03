@@ -1,37 +1,9 @@
 /** Fixture answers for the platform's operations, using the platform's envelopes and codes. */
 import type { Workspace } from '../platform/types';
-import { fail, grantFor, nextId, now, record, type DemoState } from './store';
-import { taskOperations } from './tasks';
-import type { Persona } from './data';
+import { visibleWorkspace, type Handler } from './access';
+import { fail, nextId, now, record } from './store';
 
-export interface Context {
-  state: DemoState;
-  persona: Persona;
-  grant: ReturnType<typeof grantFor>;
-  initiativeId: string;
-}
-
-// Requests arrive as untyped JSON, as they would at the platform boundary.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Handler = (context: Context, request: any) => unknown;
-
-/** As the platform does, a workspace the caller may not see is reported like a missing one. */
-export function visibleWorkspace(
-  { state, persona, initiativeId }: Context,
-  workspaceId: string,
-  write = false,
-): Workspace {
-  const workspace = state.workspaces.find(
-    (item) => item.workspace_id === workspaceId && item.initiative_id === initiativeId,
-  );
-  if (!workspace || (workspace.visibility !== 'initiative' && workspace.owner_id !== persona.id)) {
-    return fail(404, 'workspace_not_found');
-  }
-  if (write && workspace.status !== 'active') fail(409, 'workspace_archived');
-  return workspace;
-}
-
-export const operations: Record<string, Handler> = {
+export const workspaceOperations: Record<string, Handler> = {
   'workspace.list': ({ state, persona, initiativeId }, request) => ({
     items: state.workspaces.filter(
       (item) =>
@@ -98,5 +70,3 @@ export const operations: Record<string, Handler> = {
     return { items: items.slice(0, request.limit ?? 25), next_cursor: null };
   },
 };
-
-Object.assign(operations, taskOperations);

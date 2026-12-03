@@ -1,6 +1,7 @@
 /** Fixture sessions, tasks and execution. `task.resume` completes every queued step at once. */
+import { publishReport } from './artifacts';
 import type { DurableStep, Execution, PlanStep, TaskRecord, TaskView } from '../platform/types';
-import { visibleWorkspace, type Context, type Handler } from './operations';
+import { visibleWorkspace, type Context, type Handler } from './access';
 import { sampleOutput } from './outputs';
 import { fail, nextId, now, record } from './store';
 
@@ -182,6 +183,7 @@ export const taskOperations: Record<string, Handler> = {
         ),
       );
       execution.state = 'succeeded';
+      context.state.artifacts.push(publishReport(context.state, task));
       Object.assign(task, {
         state: 'completed',
         waiting_reason: null,
@@ -218,4 +220,38 @@ export const taskOperations: Record<string, Handler> = {
     return view(context, task);
   },
   'task.status': (context, request) => view(context, findTask(context, request)),
+  'task.approvals': (context, request) => {
+    const task = findTask(context, request);
+    return {
+      items:
+        task.task_id === 'task-approval'
+          ? [
+              {
+                approval_id: 'approval-push',
+                task_id: task.task_id,
+                linked_by: task.principal_id,
+                linked_at: task.created_at,
+              },
+            ]
+          : [],
+      next_cursor: null,
+    };
+  },
+  'task.trace': (context, request) => {
+    const task = ownedTask(context, request);
+    const execution = context.state.executions[task.task_id] ?? fail(409, 'execution_required');
+    return {
+      trace_id: execution.trace_id,
+      correlation_id: execution.correlation_id,
+      execution_id: execution.execution_id,
+      execution_state: execution.state,
+      spans: execution.steps.map((step) => ({
+        span_id: `span-${step.step_id}`,
+        name: `demo.step.${step.step_id}`,
+        kind: 'agent',
+        status: step.state === 'failed' ? 'error' : 'ok',
+      })),
+      next_cursor: null,
+    };
+  },
 };

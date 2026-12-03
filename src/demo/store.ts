@@ -1,5 +1,7 @@
 /** Fixture state, kept per browser tab so a reload reopens the same demo data. */
 import type {
+  ArtifactApproval,
+  ArtifactRecord,
   AuditEvent,
   Execution,
   PlanStep,
@@ -10,8 +12,16 @@ import type {
 } from '../platform/types';
 import { PlatformError } from '../platform/errors';
 import { GRANTS, PERSONAS, type Persona } from './data';
+import { seedTasks } from './seed';
+
+export interface StoredArtifact {
+  record: ArtifactRecord;
+  content: string;
+  approval: ArtifactApproval | null;
+}
 
 export interface DemoState {
+  artifacts: StoredArtifact[];
   sequence: number;
   audit: (AuditEvent & { initiative_id: string })[];
   workspaces: Workspace[];
@@ -45,23 +55,28 @@ function seedWorkspace(initiativeId: string, id: string, name: string, owner: st
   };
 }
 
-const initial = (): DemoState => ({
-  sequence: 1,
-  audit: [],
-  sessions: [],
-  events: [],
-  tasks: [],
-  plans: {},
-  executions: {},
-  workspaces: [
-    seedWorkspace('atlas-travel', 'ws-release', 'Itinerary sharing release', 'dana'),
-    seedWorkspace('field-operations', 'ws-dispatch', 'Dispatch reliability', 'dana'),
-  ],
-});
+function initial(): DemoState {
+  const state: DemoState = {
+    sequence: 1,
+    audit: [],
+    artifacts: [],
+    sessions: [],
+    events: [],
+    tasks: [],
+    plans: {},
+    executions: {},
+    workspaces: [
+      seedWorkspace('atlas-travel', 'ws-release', 'Itinerary sharing release', 'dana'),
+      seedWorkspace('field-operations', 'ws-dispatch', 'Dispatch reliability', 'dana'),
+    ],
+  };
+  seedTasks(state);
+  return state;
+}
 
 export function load(): DemoState {
   const saved = sessionStorage.getItem(DEMO_STATE_KEY);
-  return saved ? { ...initial(), ...(JSON.parse(saved) as DemoState) } : initial();
+  return saved ? (JSON.parse(saved) as DemoState) : initial();
 }
 
 export function save(state: DemoState): void {

@@ -1,0 +1,140 @@
+/** Seeded tasks that show states a single click cannot produce: partial failure and approval. */
+import type { DurableStep, Execution, TaskRecord } from '../platform/types';
+import { seedArtifact } from './artifacts';
+import { SAMPLE_PATCH, sampleOutput } from './outputs';
+import type { DemoState } from './store';
+
+const at = '2026-12-01T09:20:00.000Z';
+
+const task = (
+  id: string,
+  title: string,
+  state: Pick<TaskRecord, 'state' | 'waiting_reason' | 'execution_state'>,
+): TaskRecord => ({
+  task_id: id,
+  workspace_id: 'ws-release',
+  initiative_id: 'atlas-travel',
+  session_id: null,
+  title,
+  principal_id: 'dana',
+  provider: 'demo',
+  created_at: at,
+  updated_at: at,
+  initiative_revision: 1,
+  plan_id: `plan-${id}`,
+  execution_id: `exec-${id}`,
+  revision: 2,
+  ...state,
+});
+
+const step = (id: string, taskId: string, fields: Partial<DurableStep>): DurableStep => ({
+  step_id: id,
+  task_id: taskId,
+  state: 'queued',
+  attempts: [],
+  result: null,
+  ...fields,
+});
+
+const attempt = (outcome: 'succeeded' | 'failed') => ({
+  number: 1,
+  started_at: at,
+  finished_at: at,
+  agent_id: 'demo-fixture',
+  outcome,
+  retry_eligible: false,
+  retry_at: null,
+});
+
+const execution = (taskId: string, state: Execution['state'], steps: DurableStep[]): Execution => ({
+  execution_id: `exec-${taskId}`,
+  plan_id: `plan-${taskId}`,
+  trace_id: `trace-${taskId}`,
+  correlation_id: taskId,
+  created_at: at,
+  updated_at: at,
+  deadline: at,
+  steps,
+  state,
+  cancel_requested: false,
+  cancellation: 'none',
+});
+
+export function seedTasks(state: DemoState): void {
+  state.tasks.push(
+    task('task-partial', 'Assess sharing consent change', {
+      state: 'failed',
+      waiting_reason: null,
+      execution_state: 'partial',
+    }),
+    task('task-approval', 'Require consent before sharing', {
+      state: 'waiting',
+      waiting_reason: 'approval_pending',
+      execution_state: 'queued',
+    }),
+  );
+  state.executions['task-partial'] = execution('task-partial', 'partial', [
+    step('investigation', 'task-partial', {
+      state: 'succeeded',
+      attempts: [attempt('succeeded')],
+      result: {
+        step_id: 'investigation',
+        capability: 'investigation',
+        agent_id: 'demo-fixture',
+        status: 'succeeded',
+        output: sampleOutput('investigation'),
+        evidence_metadata: null,
+        error: null,
+        blocked_dependencies: [],
+      },
+    }),
+    step('change_impact', 'task-partial', {
+      state: 'failed',
+      attempts: [attempt('failed')],
+      result: {
+        step_id: 'change_impact',
+        capability: 'change_impact',
+        agent_id: 'demo-fixture',
+        status: 'failed',
+        output: null,
+        evidence_metadata: null,
+        error: { code: 'remote_unavailable', message: 'remote_unavailable' },
+        blocked_dependencies: [],
+      },
+    }),
+    step('verification', 'task-partial', {
+      state: 'blocked',
+      result: {
+        step_id: 'verification',
+        capability: 'verification',
+        agent_id: null,
+        status: 'blocked',
+        output: null,
+        evidence_metadata: null,
+        error: null,
+        blocked_dependencies: ['change_impact'],
+      },
+    }),
+  ]);
+  state.executions['task-approval'] = execution('task-approval', 'queued', [
+    step('implementation', 'task-approval', {}),
+  ]);
+  state.artifacts.push(
+    seedArtifact({
+      artifact_id: 'artifact-diff',
+      task_id: 'task-approval',
+      kind: 'diff',
+      title: 'Consent check diff',
+      media_type: 'text/x-diff',
+      content: SAMPLE_PATCH,
+    }),
+    seedArtifact({
+      artifact_id: 'artifact-report',
+      task_id: 'task-partial',
+      kind: 'report',
+      title: 'Investigation report',
+      media_type: 'text/html',
+      content: '<script>alert("never executed")</script>\nSharing sends before consent is checked.',
+    }),
+  );
+}
