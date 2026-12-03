@@ -5,7 +5,7 @@ Branch `AIDLC-10-enterprise-ai-dlc-ui`, base `develop` (created from `main` at `
 | Ticket                                   | State   | Commit        |
 | ---------------------------------------- | ------- | ------------- |
 | AIDLC-76 UX and information architecture | done    | see `git log` |
-| AIDLC-77 Authenticated shell             | pending |               |
+| AIDLC-77 Authenticated shell             | done    |               |
 | AIDLC-78 Initiatives and workspaces      | pending |               |
 | AIDLC-79 Ask AI-DLC                      | pending |               |
 | AIDLC-80 Task progress and artifacts     | pending |               |

@@ -1,0 +1,73 @@
+import type { AuthAdapter, AuthSession } from '../auth/types';
+import { PlatformError } from '../platform/errors';
+import type { Transport } from '../platform/client';
+import type { Runtime } from '../runtime';
+import { INITIATIVES, PERSONAS } from './data';
+import { operations } from './operations';
+import { DEMO_EXPIRED_KEY, grantFor, load, personaFor, save } from './store';
+
+const SESSION_KEY = 'aidlc.demo.persona';
+
+/** The test sign-in boundary: choose a fixture identity. It grants nothing outside the demo. */
+function demoAuth(): AuthAdapter {
+  const session = (id: string): AuthSession | null => {
+    const persona = PERSONAS.find((item) => item.id === id);
+    return persona
+      ? { token: `demo:${persona.id}`, subject: persona.id, displayName: persona.name }
+      : null;
+  };
+  return {
+    kind: 'demo',
+    choices: PERSONAS.map(({ id, name, description }) => ({ id, label: name, description })),
+    restore: async () => session(sessionStorage.getItem(SESSION_KEY) ?? ''),
+    async signIn({ credential }) {
+      const next = session(credential ?? '');
+      if (next) {
+        sessionStorage.setItem(SESSION_KEY, credential!);
+        sessionStorage.removeItem(DEMO_EXPIRED_KEY);
+      }
+      return next;
+    },
+    async signOut() {
+      sessionStorage.removeItem(SESSION_KEY);
+    },
+  };
+}
+
+export const demoTransport: Transport = {
+  async send({ operation, request }, token) {
+    try {
+      const persona = personaFor(token);
+      const initiativeId = (request as { initiative_id: string }).initiative_id;
+      const grant = grantFor(persona, initiativeId);
+      const handler = operations[operation];
+      if (!handler) return { status: 400, body: { error: 'invalid_request' } };
+      const state = load();
+      const body = handler({ state, persona, grant, initiativeId }, request);
+      save(state);
+      // Serialized and parsed, so callers can never share objects with fixture state.
+      return { status: 200, body: JSON.parse(JSON.stringify(body)) };
+    } catch (error) {
+      if (error instanceof PlatformError) {
+        return { status: error.status, body: { error: error.code } };
+      }
+      throw error;
+    }
+  },
+};
+
+export function createDemoRuntime(): Runtime {
+  return {
+    mode: 'demo',
+    auth: demoAuth(),
+    transport: demoTransport,
+    ext: {
+      initiatives: {
+        async list(token) {
+          const persona = personaFor(token);
+          return INITIATIVES.filter((item) => persona.memberships[item.initiative_id]);
+        },
+      },
+    },
+  };
+}
