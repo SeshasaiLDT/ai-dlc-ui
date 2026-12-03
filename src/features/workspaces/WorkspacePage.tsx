@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import { initiativePath } from '../../app/nav';
@@ -29,7 +29,6 @@ export function WorkspacePage() {
 
   if (query.isPending) return <Loading label="Opening workspace…" />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  const { tasks } = query.data;
   const active = workspace!.status === 'active';
 
   return (
@@ -52,15 +51,43 @@ export function WorkspacePage() {
       </div>
       {workspace!.description ? <p>{workspace!.description}</p> : null}
       <h2>Tasks</h2>
-      <TaskList initiativeId={initiativeId} tasks={tasks.items} />
-      {tasks.next_cursor ? (
-        <p className="meta">Only the first page of tasks is shown here.</p>
-      ) : null}
+      <Tasks initiativeId={initiativeId} workspaceId={workspaceId} />
       <TechnicalDetails>
         <p>
           Workspace ID <code>{workspace!.workspace_id}</code> · revision {workspace!.revision}
         </p>
       </TechnicalDetails>
+    </>
+  );
+}
+
+/** Newest first, as the platform pages them. */
+function Tasks({ initiativeId, workspaceId }: { initiativeId: string; workspaceId: string }) {
+  const { call } = usePlatform();
+  const query = useInfiniteQuery({
+    queryKey: [initiativeId, 'tasks', workspaceId, 'paged'],
+    queryFn: ({ pageParam }) =>
+      call('task.list', {
+        initiative_id: initiativeId,
+        workspace_id: workspaceId,
+        ...(pageParam ? { cursor: pageParam } : {}),
+      }),
+    initialPageParam: '',
+    getNextPageParam: (page) => page.next_cursor ?? undefined,
+  });
+  if (query.isPending) return <Loading label="Loading tasks…" />;
+  if (!query.data) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  return (
+    <>
+      <TaskList
+        initiativeId={initiativeId}
+        tasks={query.data.pages.flatMap((page) => page.items)}
+      />
+      {query.hasNextPage ? (
+        <button type="button" onClick={() => void query.fetchNextPage()}>
+          Load older tasks
+        </button>
+      ) : null}
     </>
   );
 }

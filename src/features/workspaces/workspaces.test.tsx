@@ -45,7 +45,7 @@ describe('workspace lifecycle', () => {
     await userEvent.type(screen.getByLabelText('Name'), 'Checkout latency');
     await userEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
     expect(await screen.findByRole('heading', { name: 'Checkout latency' })).toBeInTheDocument();
-    expect(screen.getByTestId('active-initiative')).toHaveTextContent('atlas-travel');
+    expect(screen.getByTestId('active-initiative')).toHaveTextContent('Atlas Travel');
 
     await userEvent.click(screen.getByRole('link', { name: 'Approvals' }));
     expect(screen.getByTestId('active-workspace')).toHaveTextContent('Checkout latency');
@@ -103,7 +103,7 @@ describe('initiative switching', () => {
     expect(await screen.findByRole('link', { name: 'Dispatch reliability' })).toBeInTheDocument();
     release();
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.getByTestId('active-initiative')).toHaveTextContent('field-operations');
+    expect(screen.getByTestId('active-initiative')).toHaveTextContent('Field Operations');
     expect(
       screen.queryByRole('link', { name: 'Itinerary sharing release' }),
     ).not.toBeInTheDocument();
