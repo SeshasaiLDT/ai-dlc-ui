@@ -76,6 +76,8 @@ export interface Revision {
   source_revision: number | null;
   created_at: string;
   profile: InitiativeProfile;
+  /** On activation: false when it was committed but the audit outcome was not recorded. */
+  audit_recorded?: boolean;
 }
 
 /** A history entry; older content is only present where the platform returns it. */
@@ -136,7 +138,7 @@ export interface Extensions {
         enabled: boolean;
         expected_etag?: string;
       },
-    ): Promise<void>;
+    ): Promise<{ audit_recorded?: boolean } | void>;
   };
   approvals?: {
     list(token: string, request: { initiative_id: string }): Promise<ToolApproval[]>;

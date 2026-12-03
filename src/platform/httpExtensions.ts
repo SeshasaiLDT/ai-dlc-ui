@@ -179,21 +179,22 @@ export function createHttpExtensions(transport: Transport): Extensions {
         return { findings: result.findings, validated_at: new Date().toISOString() };
       },
       async activate(token, request) {
-        const result = await call<{ revision: number; profile: InitiativeProfile }>(
-          token,
-          'initiative.activate',
-          request,
-        );
+        const result = await call<{
+          revision: number;
+          profile: InitiativeProfile;
+          audit_recorded?: boolean;
+        }>(token, 'initiative.activate', request);
         return {
           revision: result.revision,
           reason: 'updated',
           source_revision: null,
           created_at: new Date().toISOString(),
           profile: result.profile,
+          audit_recorded: result.audit_recorded,
         };
       },
       async setMember(token, request) {
-        await call(token, 'membership.set', request);
+        return call<{ audit_recorded?: boolean }>(token, 'membership.set', request);
       },
       // The platform has no rollback operation, so none is offered.
     },

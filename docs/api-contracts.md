@@ -51,16 +51,16 @@ Added by the platform for this UI. Each is authorized by the server on every cal
 `initiative_id`, and answers `503 <service>_not_configured` where a deployment omits the service.
 Adapters: `src/platform/httpExtensions.ts` and `src/app/useAccess.ts`.
 
-| Ticket | Screen                    | Operation                                    | Request (besides `initiative_id`)                   | Notable errors                                                                           |
-| ------ | ------------------------- | -------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 77     | Initiative directory      | `initiative.list`                            | none (the caller is the authenticated principal)    | none; non-members get an empty list                                                      |
-| 78     | Navigation, screen guards | `access.get`                                 | none                                                | `403` for a non-member. `can_*` flags decide what is shown; they are not the enforcement |
-| 79     | Ask, Auto                 | `route.resolve`                              | `content`, optional `workflow_ids`, `known_inputs`  | Outcomes `routed`, `needs_input`, `unresolved`, `unavailable`, `denied`, `invalid`       |
-| 81     | Approvals                 | `approval.list`, `approval.get`              | `approval_id` for get                               | `404 approval_not_found` (also for another initiative's approval), `403`                 |
-| 81     | Approvals                 | `approval.approve`, `approval.reject`        | `approval_id`, `expected_version`                   | `409 stale_approval`, `409 approval_already_decided`, `403`                              |
-| 82     | Configuration             | `initiative.get`, `initiative.revisions`     | none                                                | `403` without policy management                                                          |
-| 82     | Configuration             | `initiative.validate`, `initiative.activate` | `profile`; `expected_revision` for activate         | `409 stale_revision`, `409 validation_failed`, `503 audit_unavailable`                   |
-| 82     | Configuration             | `membership.list`, `membership.set`          | `principal_id`, `roles`, `enabled`, `expected_etag` | `409 stale_membership`, `400 invalid_role`, `409 cannot_modify_self`                     |
+| Ticket | Screen                    | Operation                                    | Request (besides `initiative_id`)                   | Notable errors                                                                                                                 |
+| ------ | ------------------------- | -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 77     | Initiative directory      | `initiative.list`                            | none (the caller is the authenticated principal)    | none; non-members get an empty list                                                                                            |
+| 78     | Navigation, screen guards | `access.get`                                 | none                                                | `403` for a non-member. `can_*` flags decide what is shown; they are not the enforcement                                       |
+| 79     | Ask, Auto                 | `route.resolve`                              | `content`, optional `workflow_ids`, `known_inputs`  | Outcomes `routed`, `needs_input`, `unresolved`, `unavailable`, `denied`, `invalid`                                             |
+| 81     | Approvals                 | `approval.list`, `approval.get`              | `approval_id` for get                               | `404 approval_not_found` (also for another initiative's approval), `403`                                                       |
+| 81     | Approvals                 | `approval.approve`, `approval.reject`        | `approval_id`, `expected_version`                   | `409 stale_approval`, `409 approval_already_decided`, `403`                                                                    |
+| 82     | Configuration             | `initiative.get`, `initiative.revisions`     | none                                                | `403` without policy management                                                                                                |
+| 82     | Configuration             | `initiative.validate`, `initiative.activate` | `profile`; `expected_revision` for activate         | `409 stale_revision`, `409 validation_failed`, `503 audit_unavailable`, `503 configuration_storage_failed`                     |
+| 82     | Configuration             | `membership.list`, `membership.set`          | `principal_id`, `roles`, `enabled`, `expected_etag` | `409 stale_membership`, `400 invalid_role`, `409 cannot_modify_self`, `503 audit_unavailable`, `503 membership_storage_failed` |
 
 Behaviours the screens rely on:
 
@@ -73,8 +73,12 @@ Behaviours the screens rely on:
   visible. The decision applies to the `version` the reviewer saw, or not at all.
 - **Configuration**: activation is revalidated on the server. History lists revisions, newest first,
   and the content of the current one. There is no rollback operation, so the UI offers none.
-- **Memberships**: a record changes only against the `etag` the editor saw. A caller without
-  membership management gets `403` for the list and the UI shows that plainly.
+- **Memberships**: a record changes only against the version (`etag`) loaded into the editor,
+  enforced by the platform's write. The editor loads and sends the member's whole role set. After
+  `stale_membership` or an unconfirmed write it must reload the member before saving again. A
+  caller without membership management gets `403` for the list and the UI shows that plainly.
+- **Audit outcome**: `initiative.activate` and `membership.set` answer `audit_recorded`. `false`
+  means the change is saved but unrecorded; the UI says so and not to repeat it.
 - Provider credentials, secrets and raw connector settings are never returned. Configuration shows
   logical repository, tool and model settings only.
 

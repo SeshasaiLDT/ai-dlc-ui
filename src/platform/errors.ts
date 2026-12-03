@@ -29,6 +29,10 @@ const MESSAGES: Record<string, string> = {
   approval_not_found: 'That approval was not found, or you do not have access to it.',
   validation_failed: 'The platform found errors in this configuration. Validate to see them.',
   stale_membership: 'This member was changed by someone else. Reload and try again.',
+  membership_storage_failed:
+    'The platform could not confirm the change. Reload the member before trying again.',
+  configuration_storage_failed:
+    'The platform could not confirm the activation. Reload to see the current revision.',
   cannot_modify_self: 'You cannot change your own membership.',
   invalid_role: 'That role cannot be assigned here.',
   audit_unavailable: 'The audit trail is unavailable, so nothing was changed.',

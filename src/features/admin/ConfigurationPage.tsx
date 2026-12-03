@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { formatTime } from '../../app/format';
 import { usePlatform, useSession } from '../../app/PlatformContext';
 import { ConfirmDialog } from '../../components/Dialog';
 import { TextView } from '../../components/SafeContent';
 import { ErrorState, FixtureTag, Loading, Unavailable } from '../../components/states';
 import { describeError, PlatformError } from '../../platform/errors';
-import type { Configuration, ValidationReport } from '../../platform/extensions';
+import type { Configuration, Member, ValidationReport } from '../../platform/extensions';
 import { useInitiative } from '../shell/InitiativeLayout';
 import { ProfileFields } from './ProfileFields';
 
@@ -49,37 +49,87 @@ function Administration() {
       {runtime.mode === 'demo' ? <FixtureTag /> : null}
       <Editor latest={query.data.current} reload={() => query.refetch()} />
       <History configuration={query.data} />
-      <Memberships configuration={query.data} />
+      <Memberships configuration={query.data} reload={() => query.refetch()} />
     </>
   );
 }
 
 const ASSIGNABLE_ROLES = ['viewer', 'analyst', 'developer', 'reviewer', 'initiative_admin'];
+const NEW_MEMBER_ROLES = ['developer'];
 
-function Memberships({ configuration }: { configuration: Configuration }) {
+const UNRECORDED =
+  'The change was saved, but the audit trail did not record the outcome. Do not repeat it; tell a platform administrator.';
+
+/** The write may not have happened, or someone else's did: the member must be read again. */
+const mustReload = (error: unknown) =>
+  error instanceof PlatformError &&
+  (error.code === 'stale_membership' ||
+    error.code === 'membership_storage_failed' ||
+    error.outcomeUnknown);
+
+function Memberships({
+  configuration,
+  reload,
+}: {
+  configuration: Configuration;
+  reload: () => Promise<{ data?: Configuration; isError: boolean }>;
+}) {
   const { initiativeId } = useInitiative();
   const { runtime } = usePlatform();
   const { token } = useSession();
   const client = useQueryClient();
   const setMember = runtime.ext.admin?.setMember;
   const [principal, setPrincipal] = useState('');
-  const [role, setRole] = useState('developer');
+  // The member exactly as loaded into the form. Its version goes with the change, even if the
+  // list refreshes meanwhile: these form values were not based on any newer one.
+  const [loaded, setLoaded] = useState<Member | null>(null);
+  const [roles, setRoles] = useState<string[]>(NEW_MEMBER_ROLES);
   const [enabled, setEnabled] = useState(true);
-  const existing = configuration.memberships.find((item) => item.principal_id === principal.trim());
+  const [reloadFailed, setReloadFailed] = useState(false);
+  const locked = useRef(false);
+  const id = principal.trim();
+  const editing = loaded?.principal_id === id ? loaded : null;
+  // Saving now would replace roles the administrator has not seen.
+  const unseen = !editing && configuration.memberships.some((item) => item.principal_id === id);
+
+  const fill = (member: Member | null) => {
+    setLoaded(member);
+    setRoles(member ? [...member.roles] : NEW_MEMBER_ROLES);
+    setEnabled(member ? member.enabled : true);
+  };
   const save = useMutation({
     mutationFn: () =>
       setMember!(token, {
         initiative_id: initiativeId,
-        principal_id: principal.trim(),
-        roles: [role],
+        principal_id: id,
+        roles,
         enabled,
-        expected_etag: existing?.etag,
+        expected_etag: editing?.etag,
       }),
     onSuccess: () => {
       setPrincipal('');
+      fill(null);
       return client.invalidateQueries({ queryKey: [initiativeId, 'configuration'] });
     },
+    onSettled: () => {
+      locked.current = false;
+    },
   });
+  const conflict = mustReload(save.error);
+
+  const edit = (member: Member) => {
+    save.reset();
+    setPrincipal(member.principal_id);
+    fill(member);
+  };
+  const loadCurrent = async () => {
+    const { data, isError } = await reload();
+    setReloadFailed(isError || !data);
+    if (isError || !data) return;
+    fill(data.memberships.find((item) => item.principal_id === id) ?? null);
+    save.reset();
+  };
+
   if (configuration.managesMembers === false) {
     return (
       <>
@@ -88,6 +138,11 @@ function Memberships({ configuration }: { configuration: Configuration }) {
       </>
     );
   }
+  // A role the member holds but this screen cannot grant is still shown, never dropped.
+  const choices = [
+    ...ASSIGNABLE_ROLES,
+    ...(editing?.roles ?? []).filter((role) => !ASSIGNABLE_ROLES.includes(role)),
+  ];
   return (
     <>
       <h2>Memberships</h2>
@@ -98,14 +153,7 @@ function Memberships({ configuration }: { configuration: Configuration }) {
             <span>{member.roles.join(', ').replaceAll('_', ' ')}</span>
             <span className="meta">{member.enabled ? 'Enabled' : 'Disabled'}</span>
             {setMember ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setPrincipal(member.principal_id);
-                  setRole(member.roles[0] ?? 'viewer');
-                  setEnabled(member.enabled);
-                }}
-              >
+              <button type="button" disabled={conflict} onClick={() => edit(member)}>
                 Edit {member.principal_id}
               </button>
             ) : null}
@@ -116,7 +164,9 @@ function Memberships({ configuration }: { configuration: Configuration }) {
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (principal.trim() && !save.isPending) save.mutate();
+            if (!id || unseen || conflict || locked.current) return;
+            locked.current = true;
+            save.mutate();
           }}
         >
           <h3>Add or change a member</h3>
@@ -124,32 +174,69 @@ function Memberships({ configuration }: { configuration: Configuration }) {
           <input
             id="member-id"
             value={principal}
-            onChange={(event) => setPrincipal(event.target.value)}
+            disabled={conflict || save.isPending}
+            onChange={(event) => {
+              setPrincipal(event.target.value);
+              save.reset();
+              if (loaded && loaded.principal_id !== event.target.value.trim()) fill(null);
+            }}
           />
-          <label htmlFor="member-role">Role</label>
-          <select id="member-role" value={role} onChange={(event) => setRole(event.target.value)}>
-            {ASSIGNABLE_ROLES.map((item) => (
-              <option key={item} value={item}>
-                {item.replaceAll('_', ' ')}
-              </option>
+          {unseen ? (
+            <p className="notice">
+              {id} is already a member. Choose “Edit {id}” to see their roles before changing them.
+            </p>
+          ) : null}
+          <fieldset disabled={conflict || save.isPending || unseen}>
+            <legend>Roles</legend>
+            {choices.map((role) => (
+              <label className="check" key={role}>
+                <input
+                  type="checkbox"
+                  checked={roles.includes(role)}
+                  onChange={(event) =>
+                    setRoles((current) =>
+                      event.target.checked
+                        ? [...current, role]
+                        : current.filter((item) => item !== role),
+                    )
+                  }
+                />
+                {role.replaceAll('_', ' ')}
+              </label>
             ))}
-          </select>
-          <label>
+          </fieldset>
+          <label className="check">
             <input
               type="checkbox"
               checked={enabled}
+              disabled={conflict || save.isPending || unseen}
               onChange={(event) => setEnabled(event.target.checked)}
-            />{' '}
+            />
             Enabled
           </label>
-          <button type="submit" disabled={!principal.trim() || save.isPending}>
-            Save member
-          </button>
           {save.error ? (
-            <p className="state state-error" role="alert">
-              {describeError(save.error)}
-            </p>
+            <div className="state state-error" role="alert">
+              <p>{describeError(save.error)}</p>
+              {conflict ? (
+                <button type="button" onClick={() => void loadCurrent()}>
+                  Discard my changes and load the current member
+                </button>
+              ) : null}
+              {conflict && reloadFailed ? <p>Reloading failed. Try again.</p> : null}
+            </div>
           ) : null}
+          <div role="status">
+            {save.isSuccess ? (
+              <p className="notice">
+                {save.data?.audit_recorded === false ? UNRECORDED : 'Member saved.'}
+              </p>
+            ) : null}
+          </div>
+          <div className="actions">
+            <button type="submit" disabled={!id || unseen || conflict || save.isPending}>
+              Save member
+            </button>
+          </div>
         </form>
       ) : (
         <p>Read-only: this deployment offers no membership changes.</p>
@@ -250,7 +337,11 @@ function Editor({
             </ul>
           </>
         ) : null}
-        {activate.isSuccess ? <p className="notice">Activated.</p> : null}
+        {activate.isSuccess ? (
+          <p className="notice">
+            {activate.data.audit_recorded === false ? UNRECORDED : 'Activated.'}
+          </p>
+        ) : null}
       </div>
       {validate.error ? <ErrorState error={validate.error} /> : null}
       {activate.error && !conflict ? (
