@@ -27,10 +27,95 @@ The backend is the source of truth for:
 - task state
 - approval enforcement
 
-## Planned stack
+## Stack
 
-- React
-- TypeScript
-- Vite
-- lightweight component dependencies
-- generated or typed API client
+React, TypeScript, Vite, React Router, TanStack Query and `oidc-client-ts`. The API client types in
+`src/platform/types.ts` are written by hand from the platform source.
+
+## Requirements
+
+Node 22.22 or later.
+
+```sh
+npm ci
+```
+
+## Demo (no platform needed)
+
+```sh
+npm run demo
+```
+
+Open the printed URL and pick a person. Everything is a fixture kept in the browser tab, and a
+banner says so. Nothing is sent anywhere.
+
+| Person         | Roles in the demo                                   |
+| -------------- | --------------------------------------------------- |
+| Dana Developer | developer in Atlas Travel and Field Operations      |
+| Riley Admin    | initiative administrator and approver, Atlas Travel |
+| Vic Viewer     | viewer                                              |
+
+## Platform mode
+
+```sh
+AIDLC_PLATFORM_TARGET=https://platform.example.internal npm run dev
+```
+
+| Variable                | When       | Meaning                                                                 |
+| ----------------------- | ---------- | ----------------------------------------------------------------------- |
+| `VITE_OIDC_AUTHORITY`   | build      | Issuer URL of the identity provider                                     |
+| `VITE_OIDC_CLIENT_ID`   | build      | Public client ID. Never configure a client secret                       |
+| `VITE_OIDC_SCOPE`       | build      | Optional scope string                                                   |
+| `VITE_PLATFORM_URL`     | build      | Invocation URL, default `/invocations`                                  |
+| `VITE_AUTH_MODE`        | dev server | `dev-token` lets you paste a bearer token. Ignored in production builds |
+| `AIDLC_PLATFORM_TARGET` | dev server | Where `npm run dev` and `npm run preview` proxy `/invocations`          |
+
+Without OIDC settings a production build shows that sign-in is not configured and offers no way in.
+Put local values in `.env.local`, which is not committed. `VITE_` values are public: they are
+compiled into the browser bundle.
+
+### Backend prerequisites
+
+1. A deployment of the platform host composed with its operational services.
+2. An identity provider (authorization code with PKCE) with the redirect URI
+   `<ui origin>/signin/callback`, and a platform `AuthenticationProvider` that validates the access
+   token. The platform ships only a test provider.
+3. A reverse proxy that serves `dist/` and forwards `/invocations` on the same origin, because the
+   platform sends no CORS headers. Unknown paths must fall back to `index.html`.
+
+Some screens need operations the platform does not expose yet. They say so and write nothing. See
+[docs/api-contracts.md](docs/api-contracts.md).
+
+## Checks
+
+```sh
+npm run check                     # lint, formatting, types, unit tests, production build
+npx playwright install chromium   # once
+npm run test:e2e                  # offline browser tests, desktop and mobile
+```
+
+`npm run test:e2e` uses demo fixtures, except `e2e/oidc.spec.ts`, which runs the platform-mode
+sign-in against responses supplied by the test. `SCREENSHOTS=1 npx playwright test screenshots`
+refreshes `docs/screenshots/`.
+
+### Contract check against the real platform code
+
+Runs the platform-mode UI against the real platform host and services, with AWS, identity and the
+remote agents replaced by local stand-ins (`scripts/local-platform/serve.py`). Use a checkout of
+`ai-dlc-platform` and a Python 3.12 environment.
+
+```sh
+python3.12 -m venv .venv-platform
+.venv-platform/bin/pip install "/path/to/ai-dlc-platform[runtime]" pytest
+AIDLC_PLATFORM_DIR=/path/to/ai-dlc-platform AIDLC_PYTHON=.venv-platform/bin/python npm run test:platform
+```
+
+It is not part of CI, which has no platform checkout.
+
+## Documents
+
+- [Information architecture](docs/information-architecture.md)
+- [Screen to platform contract map](docs/api-contracts.md)
+- [Accessibility](docs/accessibility.md)
+- [Frontend principles](docs/frontend-principles.md)
+- [Progress checklist](docs/progress.md)

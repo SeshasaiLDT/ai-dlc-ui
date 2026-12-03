@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { RequireSession } from './app/guards';
 import { PlatformProvider } from './app/PlatformContext';
+import { usePageChrome } from './app/usePageChrome';
 import { AuditHistoryPage } from './features/admin/AuditHistoryPage';
 import { ConfigurationPage } from './features/admin/ConfigurationPage';
 import { RequireAdmin } from './features/admin/RequireAdmin';
@@ -17,6 +18,7 @@ import { WorkspacesPage } from './features/workspaces/WorkspacesPage';
 import type { Runtime } from './runtime';
 
 export function AppRoutes() {
+  usePageChrome();
   return (
     <Routes>
       <Route path="/signin" element={<SignInPage />} />

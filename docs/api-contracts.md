@@ -60,3 +60,19 @@ demo build supplies clearly labelled fixtures for some of them.
 | Repository and artifact store choices | Initiative Profile                                                                | Readable through `initiative.get`; until then users type logical IDs                                                                                    |
 | Workspace search                      | Cursor-paged listing                                                              | Server-side search. The UI filters only the workspaces it has loaded                                                                                    |
 | Cross-workspace task history          | `task.list` per workspace                                                         | An initiative-wide task query                                                                                                                           |
+
+## How the UI learns administration access
+
+There is no operation that returns the caller's permissions, so the UI asks for one audit event
+(`audit.list`, `limit: 1`) and shows administration only if the server answers. Every
+administration request is still authorized by the server. For non-administrators the probe is a
+refused request, and a deployment that records authorization denials will see it once per session
+and initiative. A permissions operation would remove the probe.
+
+## What has been verified
+
+`npm run test:platform` drives the UI against the real platform host and services at the commit
+above, with in-process AWS doubles, fixed test identities and a stub capability agent. It covers
+workspaces, all five guided actions through the real capability input contracts, task status and
+trace, artifact display and sign-off, audit history and denied roles. Not verified: a deployed
+environment, a real identity provider, real capability agents and their output shapes.
