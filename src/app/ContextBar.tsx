@@ -1,10 +1,12 @@
+import type { ReactNode } from 'react';
+
 /** Always-visible statement of where the user is working. */
 export function ContextBar({
   initiative,
   workspace,
 }: {
   initiative: string;
-  workspace?: string | null;
+  workspace?: ReactNode;
 }) {
   return (
     <dl className="context-bar" aria-label="Current context">

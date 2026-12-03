@@ -1,7 +1,8 @@
-import { NavLink, Outlet, useOutletContext, useParams } from 'react-router';
+import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router';
 import { ContextBar } from '../../app/ContextBar';
 import { adminNav, everydayNav, initiativePath, type NavItem } from '../../app/nav';
 import { useAccess, type Access } from '../../app/useAccess';
+import { useCurrentWorkspace } from '../../app/workspaceContext';
 import { ErrorState, Loading } from '../../components/states';
 import { PlatformError } from '../../platform/errors';
 import { AppHeader } from './AppHeader';
@@ -46,13 +47,26 @@ export function InitiativeLayout() {
 
 function InitiativeFrame({ initiativeId }: { initiativeId: string }) {
   const access = useAccess(initiativeId);
+  const [workspace] = useCurrentWorkspace(initiativeId);
   const base = initiativePath(initiativeId);
   const denied = access.error instanceof PlatformError && access.error.status === 403;
 
   return (
     <div className="app">
       <AppHeader>
-        <ContextBar initiative={initiativeId} />
+        <ContextBar
+          initiative={initiativeId}
+          workspace={
+            access.data && workspace ? (
+              <Link to={`${base}/workspaces/${encodeURIComponent(workspace.id)}`}>
+                {workspace.name}
+              </Link>
+            ) : null
+          }
+        />
+        <Link to="/initiatives" className="switch">
+          Switch initiative
+        </Link>
       </AppHeader>
       <div className="app-body">
         {access.data ? (

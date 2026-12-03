@@ -3,8 +3,11 @@ import { RequireSession } from './app/guards';
 import { PlatformProvider } from './app/PlatformContext';
 import { adminNav, everydayNav } from './app/nav';
 import { EmptyState } from './components/states';
+import { InitiativesPage } from './features/initiatives/InitiativesPage';
 import { InitiativeLayout } from './features/shell/InitiativeLayout';
 import { SignInCallback, SignInPage } from './features/shell/SignInPage';
+import { WorkspacePage } from './features/workspaces/WorkspacePage';
+import { WorkspacesPage } from './features/workspaces/WorkspacesPage';
 import type { Runtime } from './runtime';
 
 const Pending = ({ title }: { title: string }) => (
@@ -20,10 +23,12 @@ export function AppRoutes() {
       <Route path="/signin" element={<SignInPage />} />
       <Route path="/signin/callback" element={<SignInCallback />} />
       <Route element={<RequireSession />}>
-        <Route path="/initiatives" element={<Pending title="Choose an initiative" />} />
+        <Route path="/initiatives" element={<InitiativesPage />} />
         <Route path="/i/:initiativeId" element={<InitiativeLayout />}>
           <Route index element={<Navigate to="workspaces" replace />} />
-          {[...everydayNav, ...adminNav].map((item) => (
+          <Route path="workspaces" element={<WorkspacesPage />} />
+          <Route path="workspaces/:workspaceId" element={<WorkspacePage />} />
+          {[...everydayNav.filter((item) => item.id !== 'workspaces'), ...adminNav].map((item) => (
             <Route key={item.id} path={item.path} element={<Pending title={item.label} />} />
           ))}
         </Route>

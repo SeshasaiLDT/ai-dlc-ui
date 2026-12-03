@@ -1,18 +1,45 @@
 /** Fixture state, kept per browser tab so a reload reopens the same demo data. */
-import type { AuditEvent } from '../platform/types';
+import type { AuditEvent, Workspace } from '../platform/types';
 import { PlatformError } from '../platform/errors';
 import { GRANTS, PERSONAS, type Persona } from './data';
 
 export interface DemoState {
   sequence: number;
   audit: (AuditEvent & { initiative_id: string })[];
+  workspaces: Workspace[];
 }
 
 export const DEMO_STATE_KEY = 'aidlc.demo.state';
 /** Setting this makes the next request answer 401, as an expired credential would. */
 export const DEMO_EXPIRED_KEY = 'aidlc.demo.expired';
 
-const initial = (): DemoState => ({ sequence: 1, audit: [] });
+const seededAt = '2026-12-01T09:00:00.000Z';
+
+function seedWorkspace(initiativeId: string, id: string, name: string, owner: string): Workspace {
+  return {
+    workspace_id: id,
+    initiative_id: initiativeId,
+    name,
+    description: 'Seeded demo workspace.',
+    owner_id: owner,
+    owner_provider: 'demo',
+    visibility: 'initiative',
+    status: 'active',
+    created_at: seededAt,
+    updated_at: seededAt,
+    archived_at: null,
+    revision: 1,
+  };
+}
+
+const initial = (): DemoState => ({
+  sequence: 1,
+  audit: [],
+  workspaces: [
+    seedWorkspace('atlas-travel', 'ws-release', 'Itinerary sharing release', 'dana'),
+    seedWorkspace('field-operations', 'ws-dispatch', 'Dispatch reliability', 'dana'),
+  ],
+});
 
 export function load(): DemoState {
   const saved = sessionStorage.getItem(DEMO_STATE_KEY);

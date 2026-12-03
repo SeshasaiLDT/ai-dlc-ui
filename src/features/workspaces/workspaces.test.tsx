@@ -1,0 +1,111 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { createDemoRuntime, demoTransport } from '../../demo/runtime';
+import type { Transport } from '../../platform/client';
+import type { Runtime } from '../../runtime';
+import { renderApp } from '../../test/render';
+
+const platformLike = (transport: Transport): Runtime => ({
+  ...createDemoRuntime(),
+  mode: 'platform',
+  transport,
+  ext: {},
+});
+
+describe('initiative selection', () => {
+  it('lists only initiatives the server returns for the caller', async () => {
+    renderApp('/initiatives', { persona: 'riley' });
+    expect(await screen.findByRole('link', { name: 'Atlas Travel' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Field Operations' })).not.toBeInTheDocument();
+  });
+
+  it('without a listing operation, opens only an initiative the platform authorizes', async () => {
+    const { router } = renderApp('/initiatives', {
+      persona: 'riley',
+      runtime: platformLike(demoTransport),
+    });
+    const input = await screen.findByLabelText('Initiative ID');
+    await userEvent.type(input, 'field-operations');
+    await userEvent.click(screen.getByRole('button', { name: 'Open initiative' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('did not authorize');
+    expect(router.state.location.pathname).toBe('/initiatives');
+
+    await userEvent.clear(input);
+    await userEvent.type(input, 'atlas-travel');
+    await userEvent.click(screen.getByRole('button', { name: 'Open initiative' }));
+    expect(await screen.findByRole('heading', { name: 'Workspaces' })).toBeInTheDocument();
+  });
+});
+
+describe('workspace lifecycle', () => {
+  it('creates, keeps in context, searches and archives a workspace', async () => {
+    const { router } = renderApp('/i/atlas-travel/workspaces');
+    await userEvent.click(await screen.findByRole('button', { name: 'New workspace' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Checkout latency');
+    await userEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
+    expect(await screen.findByRole('heading', { name: 'Checkout latency' })).toBeInTheDocument();
+    expect(screen.getByTestId('active-initiative')).toHaveTextContent('atlas-travel');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Approvals' }));
+    expect(screen.getByTestId('active-workspace')).toHaveTextContent('Checkout latency');
+
+    await router.navigate('/i/atlas-travel/workspaces');
+    await userEvent.type(await screen.findByLabelText('Search loaded workspaces'), 'checkout');
+    expect(
+      screen.queryByRole('link', { name: 'Itinerary sharing release' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Archive Checkout latency' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Archive workspace' }));
+    expect(await screen.findByText('No loaded workspace matches.')).toBeInTheDocument();
+    expect(screen.queryByTestId('active-workspace')).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'archived');
+    expect(await screen.findByRole('link', { name: 'Checkout latency' })).toBeInTheDocument();
+  });
+
+  it('reports a stale archive instead of overwriting', async () => {
+    const runtime = createDemoRuntime();
+    runtime.transport = {
+      send: (envelope, token) =>
+        envelope.operation === 'workspace.archive'
+          ? Promise.resolve({ status: 409, body: { error: 'stale_revision' } })
+          : demoTransport.send(envelope, token),
+    };
+    renderApp('/i/atlas-travel/workspaces', { runtime });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Archive Itinerary sharing release' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Archive workspace' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Someone else changed');
+  });
+});
+
+describe('initiative switching', () => {
+  it('never shows a late response from the previous initiative', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const runtime = createDemoRuntime();
+    runtime.transport = {
+      async send(envelope, token) {
+        const { initiative_id } = envelope.request as { initiative_id: string };
+        const slow = initiative_id === 'atlas-travel' && 'scope' in envelope.request;
+        const response = await demoTransport.send(envelope, token);
+        if (slow) await held;
+        return response;
+      },
+    };
+    const { router } = renderApp('/i/atlas-travel/workspaces', { runtime });
+    expect(await screen.findByText('Loading workspaces…')).toBeInTheDocument();
+
+    await router.navigate('/i/field-operations/workspaces');
+    expect(await screen.findByRole('link', { name: 'Dispatch reliability' })).toBeInTheDocument();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByTestId('active-initiative')).toHaveTextContent('field-operations');
+    expect(
+      screen.queryByRole('link', { name: 'Itinerary sharing release' }),
+    ).not.toBeInTheDocument();
+  });
+});
