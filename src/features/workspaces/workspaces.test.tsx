@@ -44,7 +44,9 @@ describe('workspace lifecycle', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'New workspace' }));
     await userEvent.type(screen.getByLabelText('Name'), 'Checkout latency');
     await userEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
-    expect(await screen.findByRole('heading', { name: 'Checkout latency' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Checkout latency' }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('active-initiative')).toHaveTextContent('Atlas Travel');
 
     await userEvent.click(screen.getByRole('link', { name: 'Approvals' }));
@@ -81,7 +83,7 @@ describe('workspace lifecycle', () => {
       fireEvent.submit(form);
       fireEvent.submit(form);
     });
-    expect(await screen.findByRole('heading', { name: 'Once' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Once' })).toBeInTheDocument();
     expect(creates).toBe(1);
   });
 
