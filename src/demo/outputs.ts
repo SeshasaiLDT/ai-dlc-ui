@@ -48,7 +48,13 @@ export function sampleOutput(capability: Capability): Record<string, unknown> {
       ...common,
       diff: { patch: SAMPLE_PATCH, changed_files: ['app/sharing.py'], truncated: false },
       validation: [
-        { kind: 'test', build_profile_id: 'api-python', status: 'passed', verified: true },
+        {
+          kind: 'test',
+          build_profile_id: 'api-python',
+          status: 'passed',
+          verified: true,
+          applies_to_final: true,
+        },
       ],
       write_status: 'applied_local',
       remote_push: 'not_performed',
