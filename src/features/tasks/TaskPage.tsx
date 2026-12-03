@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { formatTime } from '../../app/format';
 import { initiativePath } from '../../app/nav';
 import { usePlatform } from '../../app/PlatformContext';
@@ -13,8 +13,6 @@ import type { TaskView } from '../../platform/types';
 import { useInitiative } from '../shell/InitiativeLayout';
 import { taskStatus } from './status';
 import { StepList } from './StepList';
-
-const TERMINAL = ['succeeded', 'partial', 'failed', 'cancelled'];
 
 function pollInterval(view: TaskView | undefined): number | false {
   const task = view?.task;
@@ -42,6 +40,7 @@ function Task({ initiativeId, workspaceId, taskId }: Ids) {
   const scope = { initiative_id: initiativeId, workspace_id: workspaceId, task_id: taskId };
   const key = [initiativeId, 'task', taskId];
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const selected = (useLocation().state as { selected?: string } | null)?.selected;
   const query = useQuery({
     queryKey: [...key, 'status'],
     queryFn: () => call('task.status', scope),
@@ -67,7 +66,8 @@ function Task({ initiativeId, workspaceId, taskId }: Ids) {
   const { task, execution, view } = query.data;
   const status = taskStatus(task);
   const owner = view === 'owner';
-  const live = execution && !TERMINAL.includes(execution.state);
+  // The platform's task state decides: a partial execution with a permitted retry is "waiting".
+  const live = !!execution && (task.state === 'waiting' || task.state === 'running');
   const canStart = owner && task.plan_id && !task.execution_id;
 
   return (
@@ -81,6 +81,7 @@ function Task({ initiativeId, workspaceId, taskId }: Ids) {
         <span className="meta">as of {formatTime(task.updated_at)}</span>
       </p>
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
+      {selected ? <p data-testid="selected-route">Selected: {selected}</p> : null}
       <RequestMessage {...{ initiativeId, workspaceId, taskId }} sessionId={task.session_id} />
 
       {execution?.state === 'partial' ? (
@@ -118,7 +119,7 @@ function Task({ initiativeId, workspaceId, taskId }: Ids) {
           >
             {resume.isPending ? 'Running…' : task.execution_id ? 'Continue' : 'Start'}
           </button>
-          {live && !execution.cancel_requested ? (
+          {live && !execution?.cancel_requested ? (
             <button
               type="button"
               onClick={() => {

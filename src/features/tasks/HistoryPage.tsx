@@ -44,8 +44,8 @@ export function HistoryPage() {
     <>
       <h1>Task history</h1>
       <p className="meta">
-        Recent tasks from active workspaces you own or that are shared. Open a workspace for its own
-        list, including archived workspaces.
+        The newest tasks from active workspaces you own or that are shared. Open a workspace for its
+        full list, including archived workspaces.
         {workspaces.data?.more ? ' Only the first workspaces are included.' : ''}
       </p>
       {workspaces.isPending || tasks.some((query) => query.isPending) ? (

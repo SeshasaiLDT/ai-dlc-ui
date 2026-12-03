@@ -69,6 +69,23 @@ describe('task progress', () => {
     expect(screen.getByText(/is not repeated automatically/)).toBeInTheDocument();
   });
 
+  it('offers to continue a partial task while the platform still permits a retry', async () => {
+    const runtime = createDemoRuntime();
+    runtime.transport = {
+      async send(envelope, token) {
+        const response = await demoTransport.send(envelope, token);
+        if (envelope.operation === 'task.status') {
+          const { task } = response.body as { task: Record<string, unknown> };
+          Object.assign(task, { state: 'waiting', waiting_reason: 'retry_backoff' });
+        }
+        return response;
+      },
+    };
+    renderApp(`${TASKS}/task-partial`, { runtime });
+    expect(await screen.findByText('Waiting to retry')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
+  });
+
   it('lists history across workspaces', async () => {
     renderApp('/i/atlas-travel/tasks');
     expect(
