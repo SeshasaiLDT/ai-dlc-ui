@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { CAPABILITIES, CAPABILITY_LABELS } from '../../app/capabilities';
@@ -9,6 +9,7 @@ import type { PlanStep } from '../../platform/types';
 import type { Runtime } from '../../runtime';
 import { renderApp } from '../../test/render';
 import { emptyForm, problems, stepFor } from './actions';
+import { subscribe } from './submission';
 
 const ASK = '/i/atlas-travel/ask?workspace=ws-release';
 
@@ -79,6 +80,26 @@ describe('explicit action routing', () => {
     expect((plan.request as { steps: PlanStep[] }).steps.map((step) => step.capability)).toEqual([
       'code_analysis',
     ]);
+  });
+
+  it('ignores a submit that arrives as the first one finishes, before navigation', async () => {
+    const { runtime, count } = recording();
+    const { router } = renderApp(ASK, { runtime });
+    await userEvent.click(await screen.findByLabelText(CAPABILITY_LABELS.code_analysis));
+    await userEvent.type(screen.getByLabelText('What do you want done?'), 'Map sharing code');
+    const button = screen.getByRole('button', { name: 'Submit' });
+    const form = button.closest('form')!;
+    let late = 0;
+    const unsubscribe = subscribe(() => {
+      // The stored submission is cleared on success, while this screen is still showing.
+      if (!count('task.start') || late++) return;
+      queueMicrotask(() => fireEvent.submit(form));
+    });
+    await userEvent.click(button);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/tasks\/task-/));
+    unsubscribe();
+    expect(late).toBeGreaterThan(0);
+    expect(count('task.create')).toBe(1);
   });
 
   it('shows the workflow the routing service selected for Auto', async () => {

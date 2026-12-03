@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, useSyncExternalStore, type FormEvent } from 'react';
+import { type FormEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CAPABILITIES, CAPABILITY_LABELS, type Capability } from '../../app/capabilities';
 import { initiativePath } from '../../app/nav';
@@ -128,11 +128,21 @@ function ActionComposer({ workspaceId }: { workspaceId: string }) {
     },
   });
 
+  // Held until this screen navigates away, or the attempt ends without a task. Rendered state is
+  // too late: a second click can arrive after the submission resolves and before the next render.
+  const locked = useRef(false);
   const send = (draft: Draft | null) => {
+    if (locked.current) return;
+    locked.current = true;
     run.mutate(draft, {
       // Only navigate if the user is still on this screen.
-      onSuccess: ({ taskId, selected }) =>
-        taskId && navigate(taskLink(taskId), { state: { selected } }),
+      onSuccess: ({ taskId, selected }) => {
+        if (taskId) navigate(taskLink(taskId), { state: { selected } });
+        else locked.current = false;
+      },
+      onError: () => {
+        locked.current = false;
+      },
     });
   };
 
