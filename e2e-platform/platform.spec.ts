@@ -22,8 +22,9 @@ test('workspace, all five actions, task reload, artifact sign-off and audit', as
   request,
 }) => {
   await signIn(page, 'local-owner', '/initiatives');
-  await page.getByLabel('Initiative ID').fill(INITIATIVE);
-  await page.getByRole('button', { name: 'Open initiative' }).click();
+  // The directory comes from the platform's initiative.list, filtered by membership.
+  await page.locator('ul.cards a').first().click();
+  await expect(page).toHaveURL(new RegExp(`/i/${INITIATIVE}/`));
   await page.getByRole('button', { name: 'New workspace' }).click();
   await page.getByLabel('Name').fill('Contract check');
   await page.getByLabel('Who can see it').selectOption('initiative');
@@ -95,7 +96,8 @@ test('workspace, all five actions, task reload, artifact sign-off and audit', as
   await expect(page.getByText('artifact.approved')).toBeVisible();
 
   await page.getByRole('link', { name: 'Configuration' }).click();
-  await expect(page.getByTestId('unavailable').first()).toBeVisible();
+  // This stub host wires no administration service, and the page says so plainly.
+  await expect(page.getByText(/administration_not_configured/).first()).toBeVisible();
   await page.getByRole('link', { name: 'Audit history' }).click();
   // Newest first, one page at a time.
   const created = page.getByText('workspace.created');
@@ -107,7 +109,7 @@ test('workspace, all five actions, task reload, artifact sign-off and audit', as
   }
   await expect(created.first()).toBeVisible();
   await page.getByRole('link', { name: 'Approvals' }).click();
-  await expect(page.getByTestId('unavailable')).toContainText('approval.approve');
+  await expect(page.getByText(/approval_review_not_configured/).first()).toBeVisible();
 
   // An initiative administrator may archive another member's shared workspace.
   await page.goto(`/i/${INITIATIVE}/workspaces/${workspaceId}`);

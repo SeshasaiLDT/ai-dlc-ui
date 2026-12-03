@@ -10,7 +10,7 @@ Branch `AIDLC-10-enterprise-ai-dlc-ui`, base `develop` (created from `main` at `
 | AIDLC-79 Ask AI-DLC                      | done  | `dba76ce`, `7703814`, `e61bd2b`, `f66dd0a` |
 | AIDLC-80 Task progress and artifacts     | done  | `686beb0`, `ece0c07`, `79b2973`            |
 | AIDLC-81 Approvals                       | done  | `0054f6e`                                  |
-| AIDLC-82 Administration                  | done  | `ebd0c70`                                  |
+| AIDLC-82 Administration                  | done  | `ebd0c70`, `b39118d`                       |
 | AIDLC-83 Accessibility and responsive    | done  | `aa2bc23`, `b28ab3f`                       |
 
 ## Remaining

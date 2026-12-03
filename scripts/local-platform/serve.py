@@ -3,7 +3,9 @@
 Real: the ASGI host, authentication boundary, authorization, workspace, session, task, planning,
 recovery, orchestrator, A2A client, artifact and audit services, and the DynamoDB/S3 adapters.
 Substituted: AWS (the platform's in-process doubles), identity (a fixed token table) and the
-remote capability agents (a stub that echoes its input). Local verification only. Never deploy.
+remote capability agents (a stub that echoes its input). Only the caller-access operations of the
+console are wired here; the full-stack suite (docs/full-stack-e2e.md) covers the rest.
+Local verification only. Never deploy.
 
 Usage: AIDLC_PLATFORM_DIR=/path/to/ai-dlc-platform python scripts/local-platform/serve.py
 """
@@ -38,6 +40,7 @@ from ai_dlc.application.authentication import (  # noqa: E402
 )
 from ai_dlc.application.capability_agents.catalog import capability_manifest  # noqa: E402
 from ai_dlc.application.orchestrator.service import Orchestrator, a2a_transport  # noqa: E402
+from ai_dlc.composition.console import build_console_services  # noqa: E402
 from ai_dlc.composition.operational import build_operational_state  # noqa: E402
 from ai_dlc.domain.identity import Capability, ToolPermission  # noqa: E402
 
@@ -126,6 +129,12 @@ def create_app():
         artifact_buckets={"artifact-bucket": BUCKET},
         agent_repository=agents,
     )
+    console = build_console_services(
+        contexts=world.contexts,
+        authorization=world.authorization,
+        initiatives=world.initiatives,
+        memberships=world.memberships,
+    )
     return RuntimeApp(
         Dependencies(
             AuthenticationService(LocalTokens()),
@@ -138,6 +147,7 @@ def create_app():
             traces=state.traces,
             audit=state.audit_queries,
             tracer=state.tracer,
+            access=console.access,
         )
     )
 

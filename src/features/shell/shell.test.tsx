@@ -59,7 +59,9 @@ describe('platform mode', () => {
     const runtime = createPlatformRuntime({ DEV: false } as ImportMetaEnv);
     renderApp('/i/atlas-travel/workspaces', { persona: null, runtime });
     expect(await screen.findByText('Sign-in is not configured.')).toBeInTheDocument();
-    expect(runtime.ext).toEqual({});
+    // The platform build is composed from platform adapters, never fixtures.
+    expect(runtime.mode).toBe('platform');
+    expect(runtime.ext.admin?.rollback).toBeUndefined();
   });
 
   it('ignores the development token mode in a production build', () => {

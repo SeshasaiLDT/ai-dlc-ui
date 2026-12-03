@@ -1,32 +1,31 @@
 import { useQuery } from '@tanstack/react-query';
-import { PlatformError } from '../platform/errors';
 import { usePlatform } from './PlatformContext';
 
 export interface Access {
-  /** Server confirmed this caller may read initiative administration data. */
+  /** The server says this caller may manage the initiative's configuration and read its audit. */
   admin: boolean;
+  /** The server says this caller may decide tool approvals. */
+  approver: boolean;
+  /** The server says this caller may manage memberships. */
+  members: boolean;
 }
 
 /**
- * Derived only from server decisions. The platform has no "who am I" operation, so membership is
- * checked with a one-item workspace listing and administration with a one-item audit listing.
- * This drives what is shown; the platform authorizes every request regardless.
+ * Derived only from the platform's `access.get` answer, which is computed from the caller's
+ * current membership and roles. It decides what is shown; the platform authorizes every request.
+ * A non-member is refused (403), which the layout reports as no access.
  */
 export function useAccess(initiativeId: string) {
   const { call } = usePlatform();
   return useQuery<Access>({
     queryKey: [initiativeId, 'access'],
     queryFn: async () => {
-      await call('workspace.list', { initiative_id: initiativeId, limit: 1 });
-      try {
-        await call('audit.list', { initiative_id: initiativeId, limit: 1 });
-        return { admin: true };
-      } catch (error) {
-        if (error instanceof PlatformError && (error.status === 403 || error.status === 503)) {
-          return { admin: false };
-        }
-        throw error;
-      }
+      const view = await call('access.get', { initiative_id: initiativeId });
+      return {
+        admin: view.can_manage_configuration,
+        approver: view.can_decide_approvals,
+        members: view.can_manage_memberships,
+      };
     },
     staleTime: 60_000,
   });

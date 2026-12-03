@@ -246,7 +246,8 @@ function ActionComposer({ workspaceId }: { workspaceId: string }) {
       <p className="selected" role="status">
         {mode === 'auto' ? (
           <>
-            The routing service chooses the steps. <FixtureTag />
+            The routing service chooses the capability.{' '}
+            {runtime.mode === 'demo' ? <FixtureTag /> : null}
           </>
         ) : (
           <>

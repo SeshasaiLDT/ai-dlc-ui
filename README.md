@@ -83,7 +83,9 @@ compiled into the browser bundle.
 3. A reverse proxy that serves `dist/` and forwards `/invocations` on the same origin, because the
    platform sends no CORS headers. Unknown paths must fall back to `index.html`.
 
-Some screens need operations the platform does not expose yet. They say so and write nothing. See
+The initiative directory, caller access, Auto routing, tool approvals and initiative administration
+come from the platform's console operations (Epic AIDLC-10), so the platform needs that change. A
+screen whose operation a deployment lacks says so and writes nothing. See
 [docs/api-contracts.md](docs/api-contracts.md).
 
 ## Checks
@@ -97,6 +99,19 @@ npm run test:e2e                  # offline browser tests, desktop and mobile
 `npm run test:e2e` uses demo fixtures, except `e2e/oidc.spec.ts`, which runs the platform-mode
 sign-in against responses supplied by the test. `SCREENSHOTS=1 npx playwright test screenshots`
 refreshes `docs/screenshots/`.
+
+### Full-stack suite (real UI, real platform, hosted agents)
+
+```sh
+git clone <ai-dlc-platform> ../ai-dlc-platform && git -C ../ai-dlc-platform checkout AIDLC-10-platform-ui-integration
+python3.12 -m venv ../ai-dlc-platform/.venv && ../ai-dlc-platform/.venv/bin/pip install -e "../ai-dlc-platform[runtime]"
+npm ci && npx playwright install chromium
+AIDLC_PLATFORM_DIR=../ai-dlc-platform npm run test:fullstack
+```
+
+Starts the platform host with the console services, the orchestrator and persisted task flow, and
+the real hosted Investigation and Change Impact agents, plus this UI. What is real, what is a
+double, and what to provision in staging: [docs/full-stack-e2e.md](docs/full-stack-e2e.md).
 
 ### Contract check against the real platform code
 
