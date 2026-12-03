@@ -1,6 +1,7 @@
 /** Fixture answers for the platform's operations, using the platform's envelopes and codes. */
 import type { Workspace } from '../platform/types';
 import { fail, grantFor, nextId, now, record, type DemoState } from './store';
+import { taskOperations } from './tasks';
 import type { Persona } from './data';
 
 export interface Context {
@@ -62,11 +63,16 @@ export const operations: Record<string, Handler> = {
     record(state, persona, initiativeId, 'workspace.created', 'workspace', workspace.workspace_id);
     return workspace;
   },
-  'workspace.open': (context, request) => ({
-    workspace: visibleWorkspace(context, request.workspace_id),
-    tasks: { items: [], next_cursor: null },
-    sessions: { items: [], next_cursor: null },
-  }),
+  'workspace.open': (context, request) => {
+    const workspace = visibleWorkspace(context, request.workspace_id);
+    const inWorkspace = (item: { workspace_id: string }) =>
+      item.workspace_id === workspace.workspace_id;
+    return {
+      workspace,
+      tasks: { items: context.state.tasks.filter(inWorkspace), next_cursor: null },
+      sessions: { items: context.state.sessions.filter(inWorkspace), next_cursor: null },
+    };
+  },
   'workspace.archive': (context, request) => {
     const { state, persona, grant, initiativeId } = context;
     const workspace = visibleWorkspace(context, request.workspace_id);
@@ -92,3 +98,5 @@ export const operations: Record<string, Handler> = {
     return { items: items.slice(0, request.limit ?? 25), next_cursor: null };
   },
 };
+
+Object.assign(operations, taskOperations);

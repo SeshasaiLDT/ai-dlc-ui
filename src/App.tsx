@@ -3,6 +3,7 @@ import { RequireSession } from './app/guards';
 import { PlatformProvider } from './app/PlatformContext';
 import { adminNav, everydayNav } from './app/nav';
 import { EmptyState } from './components/states';
+import { AskPage } from './features/ask/AskPage';
 import { InitiativesPage } from './features/initiatives/InitiativesPage';
 import { InitiativeLayout } from './features/shell/InitiativeLayout';
 import { SignInCallback, SignInPage } from './features/shell/SignInPage';
@@ -28,7 +29,9 @@ export function AppRoutes() {
           <Route index element={<Navigate to="workspaces" replace />} />
           <Route path="workspaces" element={<WorkspacesPage />} />
           <Route path="workspaces/:workspaceId" element={<WorkspacePage />} />
-          {[...everydayNav.filter((item) => item.id !== 'workspaces'), ...adminNav].map((item) => (
+          <Route path="ask" element={<AskPage />} />
+          <Route path="workspaces/:workspaceId/tasks/:taskId" element={<Pending title="Task" />} />
+          {[...everydayNav.slice(2), ...adminNav].map((item) => (
             <Route key={item.id} path={item.path} element={<Pending title={item.label} />} />
           ))}
         </Route>

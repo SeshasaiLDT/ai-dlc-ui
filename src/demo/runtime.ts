@@ -1,3 +1,4 @@
+import type { Capability } from '../app/capabilities';
 import type { AuthAdapter, AuthSession } from '../auth/types';
 import { PlatformError } from '../platform/errors';
 import type { Transport } from '../platform/client';
@@ -62,6 +63,26 @@ export function createDemoRuntime(): Runtime {
     auth: demoAuth(),
     transport: demoTransport,
     ext: {
+      // A fixed plan, not a router: the demo does not interpret the words it is given.
+      routing: {
+        async plan(token, { initiative_id, objective }) {
+          grantFor(personaFor(token), initiative_id);
+          const step = (capability: Capability, dependencies: string[], input: object) => ({
+            step_id: capability,
+            capability,
+            dependencies,
+            invocation: { input: { objective, ...input } },
+            expected_output: { type: 'object' },
+          });
+          return {
+            workflow: 'demo-investigate-then-assess',
+            steps: [
+              step('investigation', [], {}),
+              step('change_impact', ['investigation'], { change_description: objective }),
+            ],
+          };
+        },
+      },
       initiatives: {
         async list(token) {
           const persona = personaFor(token);

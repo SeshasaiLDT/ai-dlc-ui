@@ -1,5 +1,13 @@
 /** Fixture state, kept per browser tab so a reload reopens the same demo data. */
-import type { AuditEvent, Workspace } from '../platform/types';
+import type {
+  AuditEvent,
+  Execution,
+  PlanStep,
+  Session,
+  SessionEvent,
+  TaskRecord,
+  Workspace,
+} from '../platform/types';
 import { PlatformError } from '../platform/errors';
 import { GRANTS, PERSONAS, type Persona } from './data';
 
@@ -7,6 +15,11 @@ export interface DemoState {
   sequence: number;
   audit: (AuditEvent & { initiative_id: string })[];
   workspaces: Workspace[];
+  sessions: Session[];
+  events: SessionEvent[];
+  tasks: TaskRecord[];
+  plans: Record<string, PlanStep[]>;
+  executions: Record<string, Execution>;
 }
 
 export const DEMO_STATE_KEY = 'aidlc.demo.state';
@@ -35,6 +48,11 @@ function seedWorkspace(initiativeId: string, id: string, name: string, owner: st
 const initial = (): DemoState => ({
   sequence: 1,
   audit: [],
+  sessions: [],
+  events: [],
+  tasks: [],
+  plans: {},
+  executions: {},
   workspaces: [
     seedWorkspace('atlas-travel', 'ws-release', 'Itinerary sharing release', 'dana'),
     seedWorkspace('field-operations', 'ws-dispatch', 'Dispatch reliability', 'dana'),
