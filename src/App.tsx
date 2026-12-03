@@ -1,8 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { RequireSession } from './app/guards';
 import { PlatformProvider } from './app/PlatformContext';
-import { adminNav, everydayNav } from './app/nav';
+import { adminNav } from './app/nav';
 import { EmptyState } from './components/states';
+import { ApprovalsPage } from './features/approvals/ApprovalsPage';
 import { ArtifactPage } from './features/artifacts/ArtifactPage';
 import { AskPage } from './features/ask/AskPage';
 import { InitiativesPage } from './features/initiatives/InitiativesPage';
@@ -36,7 +37,8 @@ export function AppRoutes() {
           <Route path="workspaces/:workspaceId/tasks/:taskId" element={<TaskPage />} />
           <Route path="workspaces/:workspaceId/artifacts/:artifactId" element={<ArtifactPage />} />
           <Route path="tasks" element={<HistoryPage />} />
-          {[...everydayNav.slice(3), ...adminNav].map((item) => (
+          <Route path="approvals" element={<ApprovalsPage />} />
+          {adminNav.map((item) => (
             <Route key={item.id} path={item.path} element={<Pending title={item.label} />} />
           ))}
         </Route>

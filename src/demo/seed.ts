@@ -2,7 +2,7 @@
 import type { DurableStep, Execution, TaskRecord } from '../platform/types';
 import { seedArtifact } from './artifacts';
 import { SAMPLE_PATCH, sampleOutput } from './outputs';
-import type { DemoState } from './store';
+import type { DemoState, StoredApproval } from './store';
 
 const at = '2026-12-01T09:20:00.000Z';
 
@@ -121,6 +121,14 @@ export function seedTasks(state: DemoState): void {
   ]);
   state.artifacts.push(
     seedArtifact({
+      artifact_id: 'artifact-verdict',
+      task_id: 'task-approval',
+      kind: 'verification_report',
+      title: 'Verification report (advisory)',
+      media_type: 'application/json',
+      content: JSON.stringify({ verdict: 'pass', authority: 'advisory' }, null, 2),
+    }),
+    seedArtifact({
       artifact_id: 'artifact-diff',
       task_id: 'task-approval',
       kind: 'diff',
@@ -138,3 +146,22 @@ export function seedTasks(state: DemoState): void {
     }),
   );
 }
+
+export const seedApproval = (): StoredApproval => ({
+  initiative_id: 'atlas-travel',
+  approval_id: 'approval-push',
+  version: 1,
+  status: 'pending',
+  summary: 'Commit consent check to atlas-travel-api',
+  operation: 'git.commit',
+  target: 'repository atlas-travel-api, branch main',
+  reason: 'The initiative requires human approval for Git writes.',
+  risk: 'write',
+  requested_by: 'dana',
+  requested_at: '2026-12-01T09:25:00.000Z',
+  decided_by: null,
+  decided_at: null,
+  workspace_id: 'ws-release',
+  task_id: 'task-approval',
+  artifact_ids: ['artifact-diff', 'artifact-verdict'],
+});

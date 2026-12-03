@@ -7,6 +7,7 @@ import { TechnicalDetails } from '../../app/TechnicalDetails';
 import { decodeText, DiffView, isTextual, TextView } from '../../components/SafeContent';
 import { ErrorState, Loading } from '../../components/states';
 import type { ArtifactRecord } from '../../platform/types';
+import { SignOff } from '../approvals/SignOff';
 import { useInitiative } from '../shell/InitiativeLayout';
 
 const PROVENANCE = {
@@ -48,6 +49,7 @@ export function ArtifactPage() {
       <Attribution artifact={artifact} />
       <h2>Content</h2>
       <Content initiativeId={initiativeId} artifact={artifact} />
+      <SignOff view={view.data} />
       <Lineage initiativeId={initiativeId} artifactId={artifactId} link={artifactLink} />
       <TechnicalDetails>
         <p>
