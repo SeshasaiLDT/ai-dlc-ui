@@ -19,6 +19,7 @@ Frontend for the AI-DLC enterprise agent platform.
 The UI does not contain agent logic, model-provider logic, Jira/ServiceNow credentials, or authorization authority.
 
 The backend is the source of truth for:
+
 - identity authorization decisions
 - initiative membership
 - capability availability
