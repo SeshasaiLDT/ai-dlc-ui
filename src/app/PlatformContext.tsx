@@ -70,7 +70,10 @@ export function PlatformProvider({ runtime, children }: { runtime: Runtime; chil
     let live = true;
     runtime.auth.restore().then(
       (session) => {
-        if (live) adopt(session ? { status: 'authenticated', session } : { status: 'anonymous' });
+        // A sign-in that completed meanwhile (the redirect callback) takes precedence.
+        if (live && !token.current) {
+          adopt(session ? { status: 'authenticated', session } : { status: 'anonymous' });
+        }
       },
       () => live && adopt({ status: 'anonymous', reason: 'failed' }),
     );

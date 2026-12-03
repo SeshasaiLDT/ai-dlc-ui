@@ -7,7 +7,8 @@ export function createPlatformRuntime(env: ImportMetaEnv): Runtime {
   const authority = env.VITE_OIDC_AUTHORITY as string | undefined;
   const clientId = env.VITE_OIDC_CLIENT_ID as string | undefined;
   const auth =
-    env.DEV && env.VITE_AUTH_MODE === 'dev-token'
+    // Read directly so that production builds drop the developer sign-in code altogether.
+    import.meta.env.DEV && env.DEV && env.VITE_AUTH_MODE === 'dev-token'
       ? devTokenAuth()
       : authority && clientId
         ? oidcAuth({ authority, clientId, scope: env.VITE_OIDC_SCOPE as string | undefined })
