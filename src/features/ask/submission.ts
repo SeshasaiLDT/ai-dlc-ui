@@ -2,6 +2,9 @@
  * Drives one task submission: session, task, plan, start. `task.create` is not idempotent, so the
  * progress of a submission is recorded and a task is created at most once per submission. When
  * the outcome of creation is unknown, only the user may decide to submit again.
+ *
+ * A submission belongs to the sign-in that started it: it sends nothing once that ends. What it
+ * had learned stays in the recovery record, which is keyed by the account that started it.
  */
 import type { Call } from '../../platform/client';
 import { describeError, PlatformError } from '../../platform/errors';
@@ -23,10 +26,17 @@ export interface Submission {
   sessionId?: string;
   taskId?: string;
   problem?: string;
+  /** Which run wrote this record. A late run never overwrites a newer or dismissed one. */
+  attempt?: string;
 }
 
 const listeners = new Set<() => void>();
-const inFlight = new Set<string>();
+const inFlight = new Map<string, Call>();
+
+function isRunning(key: string) {
+  const call = inFlight.get(key);
+  return !!call && !call.ended();
+}
 
 export function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -41,8 +51,8 @@ export const readRaw = (key: string) => sessionStorage.getItem(key);
 export function parse(key: string, raw: string | null): Submission | null {
   if (!raw) return null;
   const value = JSON.parse(raw) as Submission;
-  if (value.phase !== 'sending' || inFlight.has(key)) return value;
-  // The page was reloaded while sending: nobody is waiting for the answer any more.
+  if (value.phase !== 'sending' || isRunning(key)) return value;
+  // The page was reloaded or the sign-in ended while sending: nobody will finish this.
   return { ...value, phase: value.taskId ? 'incomplete' : 'unknown' };
 }
 
@@ -56,19 +66,28 @@ export const clearSubmission = (key: string) => write(key, null);
 
 /**
  * Starts or continues the submission stored under `key`. Returns the task ID once execution is
- * admitted, or `null` if it did not get that far (the stored submission says why). A second call
- * while one is running does nothing.
+ * admitted, or `null` if it did not get that far or the sign-in ended (the stored submission says
+ * what is left). A second call while one is running does nothing.
  */
 export async function submit(call: Call, key: string, draft: Draft): Promise<string | null> {
-  if (inFlight.has(key)) return null;
+  if (call.ended() || isRunning(key)) return null;
   const previous = parse(key, readRaw(key));
   // Continue an unfinished task with its original content, never a new one.
   const resumable = previous?.phase === 'incomplete' && previous.taskId ? previous : null;
+  const attempt = `${Date.now()}-${Math.random()}`;
   const current: Submission = resumable
-    ? { ...resumable, phase: 'sending', problem: undefined }
-    : { phase: 'sending', draft };
-  inFlight.add(key);
+    ? { ...resumable, phase: 'sending', problem: undefined, attempt }
+    : { phase: 'sending', draft, attempt };
+  inFlight.set(key, call);
   write(key, current);
+
+  const save = (value: Submission | null) => {
+    const raw = readRaw(key);
+    if (raw && (JSON.parse(raw) as Submission).attempt === attempt) write(key, value);
+  };
+  const finish = () => {
+    if (inFlight.get(key) === call) inFlight.delete(key);
+  };
   const scope = {
     initiative_id: current.draft.initiativeId,
     workspace_id: current.draft.workspaceId,
@@ -83,7 +102,7 @@ export async function submit(call: Call, key: string, draft: Draft): Promise<str
           session_id: current.sessionId,
         })
       ).task_id;
-      write(key, current);
+      save(current);
       try {
         // Keeps the request readable later. Not idempotent, so a failure is not retried.
         await call('session.append_event', {
@@ -100,19 +119,25 @@ export async function submit(call: Call, key: string, draft: Draft): Promise<str
     const task = { ...scope, task_id: current.taskId };
     await call('task.submit_plan', { ...task, steps: current.draft.steps });
     await call('task.start', task);
-    inFlight.delete(key);
-    write(key, null);
+    finish();
+    if (call.ended()) {
+      // Admitted but not dispatched. Leave it for the original account to continue.
+      const problem = describeError(new PlatformError(401, 'session_ended'));
+      save({ ...current, phase: 'incomplete', problem });
+      return null;
+    }
+    save(null);
     return task.task_id;
   } catch (error) {
-    inFlight.delete(key);
+    finish();
     const unknown = error instanceof PlatformError && error.outcomeUnknown;
     if (current.taskId) {
-      write(key, { ...current, phase: 'incomplete', problem: describeError(error) });
+      save({ ...current, phase: 'incomplete', problem: describeError(error) });
     } else if (unknown) {
-      write(key, { ...current, phase: 'unknown', problem: describeError(error) });
+      save({ ...current, phase: 'unknown', problem: describeError(error) });
     } else {
-      write(key, null);
-      throw error;
+      save(null);
+      if (!call.ended()) throw error;
     }
     return null;
   }

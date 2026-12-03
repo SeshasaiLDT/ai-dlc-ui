@@ -101,6 +101,8 @@ function ActionComposer({ workspaceId }: { workspaceId: string }) {
           mode === 'auto'
             ? await routing!.plan(token, { initiative_id: initiativeId, objective })
             : { workflow: null, steps: [stepFor(mode, form)] };
+        // Routing may outlive the sign-in that asked for it.
+        if (call.ended()) return { taskId: null, selected: '' };
         next = {
           initiativeId,
           workspaceId,
@@ -112,19 +114,24 @@ function ActionComposer({ workspaceId }: { workspaceId: string }) {
       }
       const names = next.steps.map((step) => CAPABILITY_LABELS[step.capability]).join(' → ');
       const taskId = await submit(call, key, next);
+      // Resumed here, not in a callback, so it uses the same sign-in as the rest.
+      if (taskId) {
+        // Execution is one long request. The task page reports progress from the platform.
+        void call('task.resume', {
+          initiative_id: initiativeId,
+          workspace_id: workspaceId,
+          task_id: taskId,
+        })
+          .catch(() => {})
+          .finally(() => {
+            if (call.ended()) return;
+            void client.invalidateQueries({ queryKey: [initiativeId, 'task', taskId] });
+          });
+      }
       return { taskId, selected: next.workflow ? `${next.workflow} (${names})` : names };
     },
-    onSuccess: ({ taskId }) => {
-      void client.invalidateQueries({ queryKey: [initiativeId] });
-      if (!taskId) return;
-      // Execution is one long request. The task page reports progress from the platform.
-      void call('task.resume', {
-        initiative_id: initiativeId,
-        workspace_id: workspaceId,
-        task_id: taskId,
-      })
-        .catch(() => {})
-        .finally(() => client.invalidateQueries({ queryKey: [initiativeId, 'task', taskId] }));
+    onSuccess: () => {
+      if (!call.ended()) void client.invalidateQueries({ queryKey: [initiativeId] });
     },
   });
 
@@ -137,6 +144,7 @@ function ActionComposer({ workspaceId }: { workspaceId: string }) {
     run.mutate(draft, {
       // Only navigate if the user is still on this screen.
       onSuccess: ({ taskId, selected }) => {
+        if (call.ended()) return;
         if (taskId) navigate(taskLink(taskId), { state: { selected } });
         else locked.current = false;
       },
