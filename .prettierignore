@@ -1,0 +1,7 @@
+dist
+dist-demo
+playwright-report
+test-results
+package-lock.json
+docs/screenshots
+.venv-platform

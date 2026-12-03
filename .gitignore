@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-demo/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.env.local
+.env.*.local
+.DS_Store
+__pycache__/
+.venv-platform/
