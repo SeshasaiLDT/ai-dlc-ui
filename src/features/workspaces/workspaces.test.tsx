@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createDemoRuntime, demoTransport } from '../../demo/runtime';
@@ -62,6 +62,27 @@ describe('workspace lifecycle', () => {
 
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'archived');
     expect(await screen.findByRole('link', { name: 'Checkout latency' })).toBeInTheDocument();
+  });
+
+  it('creates one workspace when the form is submitted twice before it re-renders', async () => {
+    const runtime = createDemoRuntime();
+    let creates = 0;
+    runtime.transport = {
+      send(envelope, token) {
+        if (envelope.operation === 'workspace.create') creates++;
+        return demoTransport.send(envelope, token);
+      },
+    };
+    renderApp('/i/atlas-travel/workspaces', { runtime });
+    await userEvent.click(await screen.findByRole('button', { name: 'New workspace' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Once');
+    const form = screen.getByLabelText('Name').closest('form')!;
+    act(() => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    expect(await screen.findByRole('heading', { name: 'Once' })).toBeInTheDocument();
+    expect(creates).toBe(1);
   });
 
   it('reports a stale archive instead of overwriting', async () => {

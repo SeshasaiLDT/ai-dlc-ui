@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { usePlatform } from '../../app/PlatformContext';
 import { Dialog } from '../../components/Dialog';
 import { describeError, PlatformError } from '../../platform/errors';
@@ -29,6 +29,8 @@ export function CreateWorkspaceDialog({
       }),
     onSettled: () => client.invalidateQueries({ queryKey: [initiativeId, 'workspaces'] }),
   });
+  // Creation is not idempotent, and `isPending` is only current after a re-render.
+  const locked = useRef(false);
   const unknown = create.error instanceof PlatformError && create.error.outcomeUnknown;
 
   return (
@@ -36,7 +38,14 @@ export function CreateWorkspaceDialog({
       <form
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
-          if (name.trim() && !create.isPending) create.mutate(undefined, { onSuccess: onCreated });
+          if (!name.trim() || locked.current) return;
+          locked.current = true;
+          create.mutate(undefined, {
+            onSuccess: onCreated,
+            onError: () => {
+              locked.current = false;
+            },
+          });
         }}
       >
         <label htmlFor="ws-name">Name</label>
