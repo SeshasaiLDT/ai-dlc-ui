@@ -95,19 +95,26 @@ function ActionComposer({ workspaceId }: { workspaceId: string }) {
   const run = useMutation({
     mutationFn: async (draft: Draft | null) => {
       const objective = form.objective.trim();
-      const next: Draft = draft ?? {
-        initiativeId,
-        workspaceId,
-        title: objective.split('\n')[0].slice(0, 200),
-        message: objective.slice(0, 2000),
-        steps:
+      let next = draft;
+      if (!next) {
+        const routed =
           mode === 'auto'
-            ? (await routing!.plan(token, { initiative_id: initiativeId, objective })).steps
-            : [stepFor(mode, form)],
-      };
-      return submit(call, key, next);
+            ? await routing!.plan(token, { initiative_id: initiativeId, objective })
+            : { workflow: null, steps: [stepFor(mode, form)] };
+        next = {
+          initiativeId,
+          workspaceId,
+          title: objective.split('\n')[0].slice(0, 200),
+          message: objective.slice(0, 2000),
+          workflow: routed.workflow,
+          steps: routed.steps,
+        };
+      }
+      const names = next.steps.map((step) => CAPABILITY_LABELS[step.capability]).join(' → ');
+      const taskId = await submit(call, key, next);
+      return { taskId, selected: next.workflow ? `${next.workflow} (${names})` : names };
     },
-    onSuccess: (taskId) => {
+    onSuccess: ({ taskId }) => {
       void client.invalidateQueries({ queryKey: [initiativeId] });
       if (!taskId) return;
       // Execution is one long request. The task page reports progress from the platform.
@@ -124,7 +131,8 @@ function ActionComposer({ workspaceId }: { workspaceId: string }) {
   const send = (draft: Draft | null) => {
     run.mutate(draft, {
       // Only navigate if the user is still on this screen.
-      onSuccess: (taskId) => taskId && navigate(taskLink(taskId)),
+      onSuccess: ({ taskId, selected }) =>
+        taskId && navigate(taskLink(taskId), { state: { selected } }),
     });
   };
 

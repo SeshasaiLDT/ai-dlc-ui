@@ -13,6 +13,8 @@ export interface Draft {
   title: string;
   message: string;
   steps: PlanStep[];
+  /** Workflow named by the routing service, when Auto chose the steps. */
+  workflow?: string | null;
 }
 
 export interface Submission {

@@ -81,6 +81,16 @@ describe('explicit action routing', () => {
     ]);
   });
 
+  it('shows the workflow the routing service selected for Auto', async () => {
+    const { runtime } = recording();
+    renderApp(ASK, { runtime });
+    await userEvent.type(await screen.findByLabelText('What do you want done?'), 'Sort it out');
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByTestId('selected-route')).toHaveTextContent(
+      'demo-investigate-then-assess (Investigate → Analyze Impact)',
+    );
+  });
+
   it('offers no Auto mode when the platform has no routing operation', async () => {
     const { runtime } = recording();
     renderApp(ASK, { runtime: { ...runtime, ext: {} } });
