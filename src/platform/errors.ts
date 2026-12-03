@@ -17,6 +17,7 @@ export class PlatformError extends Error {
 
 const MESSAGES: Record<string, string> = {
   authentication_failed: 'Your session is no longer valid. Sign in again.',
+  session_ended: 'Your sign-in ended before this was finished.',
   authorization_failed: 'The platform did not authorize this for your account.',
   self_approval_denied: 'You cannot approve something you created.',
   stale_revision: 'Someone else changed this. Reload to see the latest version.',

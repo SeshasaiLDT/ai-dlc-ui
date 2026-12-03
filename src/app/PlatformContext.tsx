@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { AuthSession } from '../auth/types';
-import { createCall, type Call } from '../platform/client';
+import { createCall, type Call, type SessionBinding } from '../platform/client';
 import { PlatformError } from '../platform/errors';
 import type { Runtime } from '../runtime';
 
@@ -47,21 +47,30 @@ export function createQueryClient(): QueryClient {
 export function PlatformProvider({ runtime, children }: { runtime: Runtime; children: ReactNode }) {
   const [queryClient] = useState(createQueryClient);
   const [state, setState] = useState<SessionState>({ status: 'loading' });
-  const token = useRef<string | null>(null);
+  const current = useRef<SessionBinding | null>(null);
+  const [binding, setBinding] = useState<SessionBinding | null>(null);
 
   const adopt = useCallback(
     (next: SessionState) => {
-      const nextToken = next.status === 'authenticated' ? next.session.token : null;
-      // Nothing fetched for one credential may be shown to another.
-      if (token.current !== nextToken) queryClient.clear();
-      token.current = nextToken;
+      let nextBinding: SessionBinding | null = null;
+      if (next.status === 'authenticated') {
+        const created: SessionBinding = {
+          token: next.session.token,
+          isCurrent: () => current.current === created,
+        };
+        nextBinding = created;
+      }
+      // Nothing fetched for one sign-in may be shown to another.
+      if (current.current || nextBinding) queryClient.clear();
+      current.current = nextBinding;
+      setBinding(nextBinding);
       setState(next);
     },
     [queryClient],
   );
 
   const expire = useCallback(() => {
-    if (!token.current) return;
+    if (!current.current) return;
     void runtime.auth.signOut();
     adopt({ status: 'anonymous', reason: 'expired' });
   }, [adopt, runtime]);
@@ -71,7 +80,7 @@ export function PlatformProvider({ runtime, children }: { runtime: Runtime; chil
     runtime.auth.restore().then(
       (session) => {
         // A sign-in that completed meanwhile (the redirect callback) takes precedence.
-        if (live && !token.current) {
+        if (live && !current.current) {
           adopt(session ? { status: 'authenticated', session } : { status: 'anonymous' });
         }
       },
@@ -90,8 +99,8 @@ export function PlatformProvider({ runtime, children }: { runtime: Runtime; chil
   }, [expiresAt, expire]);
 
   const call = useMemo(
-    () => createCall(runtime.transport, () => token.current, expire),
-    [runtime, expire],
+    () => createCall(runtime.transport, binding, expire),
+    [runtime, binding, expire],
   );
 
   const value = useMemo<PlatformValue>(

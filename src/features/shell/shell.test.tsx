@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { safeReturnTo } from '../../auth/types';
 import { createDemoRuntime } from '../../demo/runtime';
 import { DEMO_EXPIRED_KEY } from '../../demo/store';
+import { devTokenAuth } from '../../auth/adapters';
 import { createCall, httpTransport } from '../../platform/client';
 import { createPlatformRuntime } from '../../platformRuntime';
 import { renderApp } from '../../test/render';
@@ -73,7 +74,11 @@ describe('platform mode', () => {
     const fetcher = vi.fn<typeof fetch>(
       async () => new Response('{"error":"authorization_failed"}', { status: 403 }),
     );
-    const call = createCall(httpTransport('/invocations', fetcher), () => 'tok', vi.fn());
+    const call = createCall(
+      httpTransport('/invocations', fetcher),
+      { token: 'tok', isCurrent: () => true },
+      vi.fn(),
+    );
     await expect(call('workspace.list', { initiative_id: 'a' })).rejects.toMatchObject({
       status: 403,
       code: 'authorization_failed',
@@ -90,12 +95,22 @@ describe('platform mode', () => {
   it('never treats a non-JSON answer as success', async () => {
     const call = createCall(
       httpTransport('/invocations', async () => new Response('<html>', { status: 200 })),
-      () => 'tok',
+      { token: 'tok', isCurrent: () => true },
       vi.fn(),
     );
     await expect(call('workspace.list', { initiative_id: 'a' })).rejects.toMatchObject({
       code: 'invalid_response',
     });
+  });
+
+  it('gives each development token its own local state key', async () => {
+    const auth = devTokenAuth();
+    const first = await auth.signIn({ returnTo: '/', credential: 'token-one' });
+    const other = await auth.signIn({ returnTo: '/', credential: 'token-two' });
+    const again = await auth.signIn({ returnTo: '/', credential: 'token-one' });
+    expect(first!.subject).not.toBe(other!.subject);
+    expect(again!.subject).toBe(first!.subject);
+    expect(first!.subject).not.toContain('token-one');
   });
 
   it('accepts only in-application return destinations', () => {

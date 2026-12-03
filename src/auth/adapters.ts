@@ -56,11 +56,12 @@ const DEV_KEY = 'aidlc.dev-token';
  * credential. The platform still validates it. Not reachable from a production build.
  */
 export function devTokenAuth(): AuthAdapter {
-  const session = (token: string): AuthSession => ({
-    token,
-    subject: 'dev-token',
-    displayName: 'Developer token',
-  });
+  // Different tokens may be different accounts, which must not share local recovery state.
+  const session = async (token: string): Promise<AuthSession> => {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    const id = [...new Uint8Array(digest, 0, 8)].map((b) => b.toString(16).padStart(2, '0'));
+    return { token, subject: `dev-token:${id.join('')}`, displayName: 'Developer token' };
+  };
   return {
     kind: 'dev-token',
     async restore() {
