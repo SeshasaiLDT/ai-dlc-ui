@@ -1,0 +1,70 @@
+name: Publish console to staging
+
+# Run by hand only. Publishes the console build of a develop commit whose `gate` check passed.
+# Prerequisites (repository settings; nothing is stored in the repository):
+#   environment `staging` with required reviewers
+#   variables AWS_DEPLOY_ROLE_ARN, AWS_REGION, CONSOLE_BUCKET, DISTRIBUTION_ID,
+#             OIDC_AUTHORITY, OIDC_CLIENT_ID
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Full commit SHA on develop to publish
+        required: true
+        type: string
+      dry_run:
+        description: Build and show what would change, upload nothing
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+  checks: read
+
+concurrency:
+  group: publish-staging
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    env:
+      BUILD: ${{ inputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.build }}
+          fetch-depth: 0
+      - name: The build is on develop and passed every gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$BUILD" | grep -Eq '^[0-9a-f]{40}$'
+          git merge-base --is-ancestor "$BUILD" origin/develop
+          conclusion="$(gh api "repos/${{ github.repository }}/commits/$BUILD/check-runs" \
+            --jq '[.check_runs[] | select(.name == "gate")] | sort_by(.completed_at) | last | .conclusion')"
+          echo "gate: $conclusion"
+          test "$conclusion" = "success"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Publish
+        env:
+          VITE_OIDC_AUTHORITY: ${{ vars.OIDC_AUTHORITY }}
+          VITE_OIDC_CLIENT_ID: ${{ vars.OIDC_CLIENT_ID }}
+          VITE_OIDC_SCOPE: openid email profile
+          AIDLC_CONSOLE_BUCKET: ${{ vars.CONSOLE_BUCKET }}
+          AIDLC_DISTRIBUTION_ID: ${{ vars.DISTRIBUTION_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then scripts/publish-console.sh --dry-run; else scripts/publish-console.sh; fi

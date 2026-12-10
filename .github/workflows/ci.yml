@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -20,5 +24,65 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Known vulnerabilities in shipped dependencies
+        run: npm audit --omit=dev --audit-level=high
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+
+  # The console against the platform revision it is pinned to (.platform-revision): the real
+  # host, orchestrator, persisted task flow and hosted agents, with doubles only at identity,
+  # storage, the model provider and external connectors. See docs/full-stack-e2e.md.
+  fullstack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the pinned platform revision
+        id: pin
+        run: |
+          revision="$(tr -d '[:space:]' < .platform-revision)"
+          echo "$revision" | grep -Eq '^[0-9a-f]{40}$'
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: SeshasaiLDT/ai-dlc-platform
+          ref: ${{ steps.pin.outputs.revision }}
+          path: platform
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the pinned platform
+        run: |
+          python -m venv platform/.venv
+          platform/.venv/bin/pip install --quiet -e 'platform[runtime,dev]'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Browser suite against the pinned platform
+        run: npm run test:fullstack
+        env:
+          AIDLC_PLATFORM_DIR: ${{ github.workspace }}/platform
+      - name: Platform-mode suite against the pinned platform's services
+        run: npm run test:platform
+        env:
+          AIDLC_PLATFORM_DIR: ${{ github.workspace }}/platform
+          AIDLC_PYTHON: ${{ github.workspace }}/platform/.venv/bin/python
+
+  gate:
+    name: gate
+    if: always()
+    needs: [check, fullstack]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every required gate passed
+        run: |
+          echo '${{ toJSON(needs) }}' | python3 -c '
+          import json, sys
+          needs = json.load(sys.stdin)
+          failed = sorted(name for name, job in needs.items() if job["result"] != "success")
+          print("failed or skipped:", ", ".join(failed) or "none")
+          sys.exit(1 if failed else 0)'

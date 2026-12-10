@@ -134,3 +134,4 @@ It is not part of CI, which has no platform checkout.
 - [Accessibility](docs/accessibility.md)
 - [Frontend principles](docs/frontend-principles.md)
 - [Progress checklist](docs/progress.md)
+- [Staging delivery: build, publish, roll back, first end-to-end run](docs/staging-delivery.md)
