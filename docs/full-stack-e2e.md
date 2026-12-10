@@ -7,16 +7,18 @@ seconds, offline.
 ## Run it from clean checkouts
 
 ```sh
+git clone https://github.com/SeshasaiLDT/ai-dlc-ui && cd ai-dlc-ui
 git clone https://github.com/SeshasaiLDT/ai-dlc-platform ../ai-dlc-platform
-git -C ../ai-dlc-platform checkout AIDLC-10-platform-ui-integration   # until it is merged to develop
+git -C ../ai-dlc-platform checkout "$(cat .platform-revision)"   # the revision this UI is pinned to
 python3.12 -m venv ../ai-dlc-platform/.venv
 ../ai-dlc-platform/.venv/bin/pip install -e "../ai-dlc-platform[runtime]"
 
-git clone https://github.com/SeshasaiLDT/ai-dlc-ui && cd ai-dlc-ui
-git checkout AIDLC-10-connect-platform-apis                            # until it is merged to develop
 npm ci && npx playwright install chromium
 AIDLC_PLATFORM_DIR=../ai-dlc-platform npm run test:fullstack
 ```
+
+CI does the same on every pull request (`fullstack` job in `.github/workflows/ci.yml`), so a
+platform change that breaks the console is found when `.platform-revision` is advanced.
 
 `AIDLC_PYTHON` overrides the interpreter (default `$AIDLC_PLATFORM_DIR/.venv/bin/python`). The
 config starts `scripts/fullstack_server.py` from the platform checkout on port 8090 and the UI dev
