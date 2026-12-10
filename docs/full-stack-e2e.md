@@ -11,7 +11,7 @@ git clone https://github.com/SeshasaiLDT/ai-dlc-ui && cd ai-dlc-ui
 git clone https://github.com/SeshasaiLDT/ai-dlc-platform ../ai-dlc-platform
 git -C ../ai-dlc-platform checkout "$(cat .platform-revision)"   # the revision this UI is pinned to
 python3.12 -m venv ../ai-dlc-platform/.venv
-../ai-dlc-platform/.venv/bin/pip install -e "../ai-dlc-platform[runtime]"
+../ai-dlc-platform/.venv/bin/pip install -e "../ai-dlc-platform[runtime,dev]"
 
 npm ci && npx playwright install chromium
 AIDLC_PLATFORM_DIR=../ai-dlc-platform npm run test:fullstack

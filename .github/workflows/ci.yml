@@ -55,7 +55,7 @@ jobs:
       - name: Install the pinned platform
         run: |
           python -m venv platform/.venv
-          platform/.venv/bin/pip install --quiet -e 'platform[runtime]'
+          platform/.venv/bin/pip install --quiet -e 'platform[runtime,dev]'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
