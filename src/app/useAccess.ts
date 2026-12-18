@@ -12,6 +12,10 @@ export interface Access {
   capabilities: string[];
   /** The server says this caller may create workspaces. */
   canCreateWorkspace: boolean;
+  /** The server says this caller may manage connections and models for this initiative. */
+  connections: boolean;
+  /** The server says this caller is a platform administrator. */
+  platformAdmin: boolean;
 }
 
 /**
@@ -31,6 +35,9 @@ export function useAccess(initiativeId: string) {
         members: view.can_manage_memberships,
         capabilities: view.capabilities,
         canCreateWorkspace: view.can_create_workspace,
+        // A platform that predates connections does not answer these: nothing is offered.
+        connections: view.can_manage_connections === true,
+        platformAdmin: view.platform_admin === true,
       };
     },
     staleTime: 60_000,

@@ -93,6 +93,50 @@ export interface InitiativeProfile {
   defaults: {
     model_roles: Record<'routing' | 'reasoning' | 'complex_reasoning' | 'reviewer', string>;
   };
+  /** Optional sections. An absent one means the platform's defaults apply. */
+  knowledge?: {
+    sources: { id: string; type: string; enabled?: boolean; description?: string | null }[];
+  };
+  reasoning?: Partial<ReasoningPolicy>;
+  review?: Partial<ReviewPolicy> & Record<string, unknown>;
+  inference_controls?: { budget?: Partial<BudgetPolicy> } & Record<string, unknown>;
+}
+
+/** When work moves from standard to deep reasoning. A `null` threshold switches that trigger off. */
+export interface ReasoningPolicy {
+  escalation_enabled: boolean;
+  deep_reasoning_allowed: boolean;
+  always_deep: boolean;
+  max_escalations_per_task: number;
+  context_size_threshold_tokens: number | null;
+  complexity_score_threshold: number | null;
+  affected_components_threshold: number | null;
+  repositories_threshold: number | null;
+  dependency_relationships_threshold: number | null;
+  failed_attempt_threshold: number | null;
+  deep_reasoning_level: number | null;
+  deep_capabilities: string[];
+}
+
+export interface ReviewPolicy {
+  enabled: boolean;
+  require_different_deployment: boolean;
+  require_different_model: boolean;
+  require_different_family: boolean;
+  require_different_provider: boolean;
+}
+
+/** Amounts are decimal strings, as the platform sends them. */
+export interface BudgetPolicy {
+  currency: string;
+  period: 'daily' | 'monthly';
+  initiative_limit: string | null;
+  role_limits: { role: string; amount: string }[];
+  request_limit: string | null;
+  warning_threshold: number;
+  on_exhausted: 'block' | 'require_approval' | 'allow';
+  /** Must grow whenever the budget changes. */
+  revision: number;
 }
 
 export interface Revision {

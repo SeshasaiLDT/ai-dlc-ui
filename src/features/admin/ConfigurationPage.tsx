@@ -5,9 +5,10 @@ import { usePlatform, useSession } from '../../app/PlatformContext';
 import { ConfirmDialog } from '../../components/Dialog';
 import { TextView } from '../../components/SafeContent';
 import { ErrorState, FixtureTag, Loading, Unavailable } from '../../components/states';
-import { describeError, PlatformError } from '../../platform/errors';
-import type { Configuration, Member, ValidationReport } from '../../platform/extensions';
+import { AUDIT_UNRECORDED, describeError, PlatformError } from '../../platform/errors';
+import type { Configuration, Member } from '../../platform/extensions';
 import { useInitiative } from '../shell/InitiativeLayout';
+import { DraftConflict, DraftOutcome, useProfileDraft } from './profileDraft';
 import { ProfileFields } from './ProfileFields';
 
 export function ConfigurationPage() {
@@ -57,8 +58,7 @@ function Administration() {
 const ASSIGNABLE_ROLES = ['viewer', 'analyst', 'developer', 'reviewer', 'initiative_admin'];
 const NEW_MEMBER_ROLES = ['developer'];
 
-const UNRECORDED =
-  'The change was saved, but the audit trail did not record the outcome. Do not repeat it; tell a platform administrator.';
+const UNRECORDED = AUDIT_UNRECORDED;
 
 /** The write may not have happened, or someone else's did: the member must be read again. */
 const mustReload = (error: unknown) =>
@@ -252,121 +252,13 @@ function Editor({
   latest: Configuration['current'];
   reload: () => Promise<{ data?: Configuration }>;
 }) {
-  const { initiativeId } = useInitiative();
-  const { runtime } = usePlatform();
-  const { token } = useSession();
-  const client = useQueryClient();
-  // The draft stays tied to the revision it was started from.
-  const [base, setBase] = useState(latest);
-  const [draft, setDraft] = useState(latest.profile);
-  const [formKey, setFormKey] = useState(0);
-  const [checked, setChecked] = useState<{ draft: string; report: ValidationReport } | null>(null);
-  const snapshot = JSON.stringify(draft);
-  const dirty = snapshot !== JSON.stringify(base.profile);
-  const report = checked?.draft === snapshot ? checked.report : null;
-  const valid = !!report && !report.findings.some((finding) => finding.severity === 'error');
-
-  const restart = (next: Configuration['current']) => {
-    setBase(next);
-    setDraft(next.profile);
-    setChecked(null);
-    setFormKey((value) => value + 1);
-  };
-  const validate = useMutation({
-    mutationFn: async (value: string) => ({
-      draft: value,
-      report: await runtime.ext.admin!.validate(token, {
-        initiative_id: initiativeId,
-        profile: JSON.parse(value),
-      }),
-    }),
-    onSuccess: setChecked,
-  });
-  const activate = useMutation({
-    mutationFn: () =>
-      runtime.ext.admin!.activate(token, {
-        initiative_id: initiativeId,
-        profile: draft,
-        expected_revision: base.revision,
-      }),
-    onSuccess: async (revision) => {
-      restart(revision);
-      await client.invalidateQueries({ queryKey: [initiativeId] });
-    },
-  });
-  const conflict = activate.error instanceof PlatformError && activate.error.status === 409;
-  const stale = latest.revision !== base.revision;
-
+  const draft = useProfileDraft(latest, reload);
   return (
     <form onSubmit={(event: FormEvent) => event.preventDefault()}>
-      <h2>Revision {base.revision}</h2>
-      {stale || conflict ? (
-        <div className="state state-error" role="alert">
-          <p>A newer revision was activated by someone else. Your draft was not activated.</p>
-          <button
-            type="button"
-            onClick={async () => {
-              const { data } = await reload();
-              if (data) restart(data.current);
-              activate.reset();
-            }}
-          >
-            Discard my draft and load the latest
-          </button>
-        </div>
-      ) : null}
-      <ProfileFields key={formKey} profile={draft} onChange={setDraft} />
-      <div role="status">
-        {report ? (
-          <>
-            <p className="notice">
-              {valid ? 'Validation passed.' : 'Validation failed. Nothing was changed.'}
-            </p>
-            <ul>
-              {report.findings.map((finding, index) => (
-                <li key={index}>
-                  <strong>{finding.severity}</strong>: {finding.message}
-                  {finding.path ? (
-                    <>
-                      {' '}
-                      (<code>{finding.path}</code>)
-                    </>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-        {activate.isSuccess ? (
-          <p className="notice">
-            {activate.data.audit_recorded === false ? UNRECORDED : 'Activated.'}
-          </p>
-        ) : null}
-      </div>
-      {validate.error ? <ErrorState error={validate.error} /> : null}
-      {activate.error && !conflict ? (
-        <p className="state state-error" role="alert">
-          {describeError(activate.error)}
-        </p>
-      ) : null}
-      <div className="actions">
-        <button
-          type="button"
-          disabled={!dirty || validate.isPending}
-          onClick={() => validate.mutate(snapshot)}
-        >
-          Validate
-        </button>
-        <button
-          type="button"
-          className="primary"
-          disabled={!dirty || !valid || stale || activate.isPending}
-          onClick={() => activate.mutate()}
-        >
-          Activate
-        </button>
-      </div>
-      <p className="meta">Activation needs a passing validation of exactly what is shown.</p>
+      <h2>Revision {draft.base.revision}</h2>
+      <DraftConflict draft={draft} />
+      <ProfileFields key={draft.formKey} profile={draft.profile} onChange={draft.setProfile} />
+      <DraftOutcome draft={draft} />
     </form>
   );
 }

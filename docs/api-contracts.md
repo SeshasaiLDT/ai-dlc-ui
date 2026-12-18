@@ -86,8 +86,36 @@ Behaviours the screens rely on:
   caller without membership management gets `403` for the list and the UI shows that plainly.
 - **Audit outcome**: `initiative.activate` and `membership.set` answer `audit_recorded`. `false`
   means the change is saved but unrecorded; the UI says so and not to repeat it.
-- Provider credentials, secrets and raw connector settings are never returned. Configuration shows
-  logical repository, tool and model settings only.
+- Provider credentials and secret values are never returned and never entered. Connections show a
+  provider's non-secret settings and the name of its secret in AWS Secrets Manager.
+
+## Connections, models and onboarding
+
+Specified by the platform in `docs/architecture/connections.md` (ai-dlc-platform). Typed in
+`src/platform/types.ts` and called through the same `call(...)` as every other operation. A
+**platform administrator** may do everything and may omit `initiative_id`; an **initiative
+administrator** must send `initiative_id` and is answered only about that initiative. The console
+sends `initiative_id` exactly when `access.get` did not say `platform_admin`.
+
+| Screen                    | Operation                                                      | Notes                                                                                                                                                                                       |
+| ------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Navigation, guards        | `access.get` gains `can_manage_connections`, `platform_admin`  | Absent on an older platform: treated as `false`, so nothing new is offered                                                                                                                  |
+| Add / edit connection     | `connection.catalog`                                           | Providers with their settings, access modes, required secret fields, credential help and `secret_ref_template`                                                                              |
+| Connections list          | `connection.list`, `connection.get`                            | `ConnectionView`. Never a secret value: only the secret's name, version and when it was last read                                                                                           |
+| Add / edit                | `connection.create`, `connection.update`                       | Platform administrators. `expected_revision` on update. `409 stale_connection`, `409 connection_exists`, `409 connection_in_use`, `400 invalid_*`                                           |
+| Enable / disable          | `connection.set_status`                                        | Platform administrators. Disabling is never refused because the connection is in use                                                                                                        |
+| Test                      | `connection.test`                                              | A failed test is a `200` with `health: "unhealthy"` and a `last_error` code, which `describeValidation` turns into a sentence                                                               |
+| Rotate credentials        | `connection.rotate`                                            | Platform administrators. The platform re-reads the secret and validates again; the value is rotated in AWS Secrets Manager, never here                                                      |
+| Assign: choose a target   | `connection.targets`                                           | `query` for searching. `409 connection_test_failed` when discovery fails (the reason is on the connection after a test)                                                                     |
+| What this initiative uses | `connection.assignments`                                       | `slots` from the active profile, current `items`, and the deployment's read-only `retrieval` settings                                                                                       |
+| Assign / change / remove  | `connection.assign`, `connection.unassign`                     | `expected_revision` (`null` creates). `409 stale_assignment`, `connection_read_only`, `write_policy_disabled`, `connection_not_assigned`, `binding_isolation_conflict`                      |
+| Audit panels              | `audit.platform`, `audit.list`                                 | Connections and models: `audit.platform` by `target_type`/`target_id` (platform administrators). Assignments: `audit.list` with `resource_binding`, `<resource_type>:<logical_resource_id>` |
+| Models                    | `model.list`, `model.available`                                | The list also carries the option lists the form offers. The inventory is for platform administrators; `available: false` means identifiers are typed by hand                                |
+| Register / edit / enable  | `model.register`, `model.update`, `model.set_enabled`          | Platform administrators. Registered disabled. `409 stale_model`, `409 model_exists`, `400 invalid_model`                                                                                    |
+| Budgets and escalation    | `initiative.get`, `initiative.validate`, `initiative.activate` | The `inference_controls.budget`, `reasoning` and `review` sections of the profile. The console raises `budget.revision` when the budget changes                                             |
+| Onboard initiative        | `initiative.onboard`                                           | Platform administrators. `dry_run` validates only. Findings come back with `200`; `409 initiative_exists`                                                                                   |
+
+Every change answers `audit_recorded`; `false` is shown as "saved, but not recorded".
 
 ## Still not available over HTTP (backend dependencies)
 
@@ -108,7 +136,7 @@ In platform mode the UI shows each of these as unavailable and performs no subst
 
 ## How the UI learns access
 
-`access.get` returns the caller's roles, capabilities and the four `can_*` flags for one initiative,
+`access.get` returns the caller's roles, capabilities, the `can_*` flags and `platform_admin` for one initiative,
 computed from the current membership on every call. The UI uses it to decide which screens to show
 and caches it for a minute. Every request is still authorized by the server, so a stale answer can
 hide or show a button but cannot grant anything. The earlier audit-list probe is gone.

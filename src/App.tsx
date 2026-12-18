@@ -4,11 +4,14 @@ import { PlatformProvider } from './app/PlatformContext';
 import { usePageChrome } from './app/usePageChrome';
 import { AuditHistoryPage } from './features/admin/AuditHistoryPage';
 import { ConfigurationPage } from './features/admin/ConfigurationPage';
+import { OnboardPage } from './features/admin/OnboardPage';
 import { RequireAdmin } from './features/admin/RequireAdmin';
 import { ApprovalsPage } from './features/approvals/ApprovalsPage';
 import { ArtifactPage } from './features/artifacts/ArtifactPage';
 import { ConversationPage, NewChatPage } from './features/chat/ChatPage';
+import { ConnectionsPage } from './features/connections/ConnectionsPage';
 import { InitiativesPage } from './features/initiatives/InitiativesPage';
+import { ModelsPage } from './features/models/ModelsPage';
 import { InitiativeLayout } from './features/shell/InitiativeLayout';
 import { SignInCallback, SignInPage } from './features/shell/SignInPage';
 import { HistoryPage } from './features/tasks/HistoryPage';
@@ -47,6 +50,13 @@ export function AppRoutes() {
           <Route element={<RequireAdmin />}>
             <Route path="admin" element={<ConfigurationPage />} />
             <Route path="admin/audit" element={<AuditHistoryPage />} />
+          </Route>
+          <Route element={<RequireAdmin access="connections" />}>
+            <Route path="admin/connections" element={<ConnectionsPage />} />
+            <Route path="admin/models" element={<ModelsPage />} />
+          </Route>
+          <Route element={<RequireAdmin access="platformAdmin" />}>
+            <Route path="admin/onboard" element={<OnboardPage />} />
           </Route>
         </Route>
       </Route>

@@ -49,11 +49,12 @@ npm run demo
 Open the printed URL and pick a person. Everything is a fixture kept in the browser tab, and a
 banner says so. Nothing is sent anywhere.
 
-| Person         | Roles in the demo                                   |
-| -------------- | --------------------------------------------------- |
-| Dana Developer | developer in Atlas Travel and Field Operations      |
-| Riley Admin    | initiative administrator and approver, Atlas Travel |
-| Vic Viewer     | viewer                                              |
+| Person         | Roles in the demo                                     |
+| -------------- | ----------------------------------------------------- |
+| Dana Developer | developer in Atlas Travel and Field Operations        |
+| Riley Admin    | initiative administrator and approver, Atlas Travel   |
+| Pat Platform   | platform administrator; also administers Atlas Travel |
+| Vic Viewer     | viewer                                                |
 
 ## Platform mode
 

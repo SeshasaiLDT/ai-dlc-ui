@@ -998,3 +998,84 @@ dialog .actions {
     padding-top: 0.2rem;
   }
 }
+
+/* Connections and models ----------------------------------------------------------------- */
+.cards.connections,
+.cards.models {
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  align-items: start;
+}
+.cards h3,
+.cards h4 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+.badges {
+  margin: 0 0 0.5rem;
+}
+.cards .facts {
+  margin: 0.5rem 0;
+}
+.notice-good {
+  border-left-color: var(--good);
+}
+.field-error {
+  color: var(--bad);
+  font-weight: 600;
+}
+.copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.copy-row input {
+  flex: 1 1 14rem;
+  width: auto;
+  background: var(--surface-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+}
+.slots li {
+  align-items: flex-start;
+}
+.slot-name,
+.slot-state {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.audit-panel {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.choice-list {
+  max-height: 14rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 0.75rem;
+  margin: 0.5rem 0 0;
+}
+.choice-list label.check,
+label.check.choice {
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  padding: 0.6rem 0;
+}
+.choice-list label.check input,
+label.check.choice input {
+  flex: none;
+  margin-top: 0.15rem;
+}
+.choice-list li {
+  justify-content: space-between;
+}
+dialog form > :first-child {
+  margin-top: 0;
+}
+textarea.code-editor {
+  max-width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+}

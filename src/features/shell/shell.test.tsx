@@ -34,6 +34,51 @@ describe('protected routes', () => {
     expect(within(nav).getByText('Administration')).toBeInTheDocument();
   });
 
+  it('lists Connections and Models only when the server says the caller may manage them', async () => {
+    const developer = renderApp('/i/atlas-travel/workspaces', { persona: 'dana' });
+    let nav = await screen.findByRole('navigation', { name: 'Primary' });
+    expect(within(nav).queryByRole('link', { name: 'Connections' })).not.toBeInTheDocument();
+    developer.unmount();
+
+    const admin = renderApp('/i/atlas-travel/admin/connections', { persona: 'riley' });
+    nav = await screen.findByRole('navigation', { name: 'Primary' });
+    expect(within(nav).getByRole('link', { name: 'Connections' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    // Configuration shares the path prefix and must not look selected as well.
+    expect(within(nav).getByRole('link', { name: 'Configuration' })).not.toHaveAttribute(
+      'aria-current',
+    );
+    expect(within(nav).getByRole('link', { name: 'Models' })).toHaveAttribute(
+      'href',
+      '/i/atlas-travel/admin/models',
+    );
+    admin.unmount();
+
+    // An older platform does not answer the new flags: the entries are not offered, and the
+    // direct link shows the no-access state.
+    const base = createDemoRuntime();
+    const older = {
+      ...base,
+      transport: {
+        async send(envelope: Parameters<typeof base.transport.send>[0], token: string) {
+          const answer = await base.transport.send(envelope, token);
+          if (envelope.operation !== 'access.get') return answer;
+          const body = { ...(answer.body as Record<string, unknown>) };
+          delete body.can_manage_connections;
+          delete body.platform_admin;
+          return { ...answer, body };
+        },
+      },
+    };
+    renderApp('/i/atlas-travel/admin/connections', { persona: 'pat', runtime: older });
+    nav = await screen.findByRole('navigation', { name: 'Primary' });
+    expect(within(nav).getByRole('link', { name: 'Configuration' })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Connections' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('do not have administration access');
+  });
+
   it('expires the session on a 401 from any request', async () => {
     sessionStorage.setItem(DEMO_EXPIRED_KEY, '1');
     const { router } = renderApp('/i/atlas-travel/workspaces');

@@ -4,7 +4,7 @@ import { visibleWorkspace, type Handler } from './access';
 import { fail, nextId, now, record } from './store';
 
 export const workspaceOperations: Record<string, Handler> = {
-  'access.get': ({ grant, initiativeId }) => ({
+  'access.get': ({ grant, persona, initiativeId }) => ({
     initiative_id: initiativeId,
     initiative_name: initiativeId,
     initiative_revision: 1,
@@ -16,6 +16,8 @@ export const workspaceOperations: Record<string, Handler> = {
     can_decide_approvals: grant.approver,
     can_manage_configuration: grant.policyAdmin,
     can_manage_memberships: false,
+    can_manage_connections: grant.policyAdmin || !!persona.platformAdmin,
+    platform_admin: !!persona.platformAdmin,
   }),
   'workspace.list': ({ state, persona, initiativeId }, request) => ({
     items: state.workspaces.filter(
@@ -78,6 +80,7 @@ export const workspaceOperations: Record<string, Handler> = {
     const items = state.audit.filter(
       (event) =>
         event.initiative_id === initiativeId &&
+        (!request.target_type || event.target_type === request.target_type) &&
         (!request.target_id || event.target_id === request.target_id),
     );
     return { items: items.slice(0, request.limit ?? 25), next_cursor: null };

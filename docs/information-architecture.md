@@ -19,7 +19,10 @@ Sign in
         ├── Approvals                    /approvals
         └── Administration (separate group, shown only when the server permits)
             ├── Configuration            /admin
-            └── Audit history            /admin/audit
+            ├── Connections              /admin/connections   (may manage connections)
+            ├── Models                   /admin/models        (may manage connections)
+            ├── Audit history            /admin/audit
+            └── Onboard initiative       /admin/onboard       (platform administrators)
 ```
 
 Every protected URL carries the initiative ID, so reloads and shared links keep their context.
@@ -49,6 +52,17 @@ attempts, agent IDs and raw output sit behind **Technical details** disclosures.
 
 ## Everyday and administration
 
-Administration is a separate navigation group. It is listed only after a server response shows the
-caller may read initiative administration data. Hiding it is a convenience; the platform enforces
-authorization on every request.
+Administration is a separate navigation group in the sidebar, below Work, and behaves like the
+rest of it: it collapses with the sidebar on wide screens and sits in the drawer on narrow ones,
+which closes after a choice. Each entry is listed only when the platform's `access.get` answer
+grants it: Configuration and Audit history for `can_manage_configuration`, Connections and Models
+for `can_manage_connections`, Onboard initiative for `platform_admin`. A platform that does not
+answer the newer flags is treated as not granting them. The entry for the page being shown is
+marked as current, and only that one. Hiding an entry is a convenience; the platform enforces
+authorization on every request, and a refused request shows the no-access message, never an empty
+page.
+
+Within Connections and Models, a platform administrator sees every connection and deployment and
+may change them. An initiative administrator sees what is available to the initiative read-only,
+and may test connections, choose which connection serves each of the initiative's resources, and
+change the initiative's budgets and escalation rules. See [connections.md](connections.md).

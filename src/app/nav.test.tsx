@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CAPABILITIES, capabilityLabel } from './capabilities';
 import { ContextBar } from './ContextBar';
-import { adminNav, everydayNav, initiativePath } from './nav';
+import { adminNav, adminNavFor, everydayNav, initiativePath } from './nav';
 
 describe('information architecture', () => {
   it('keeps everyday and administration destinations separate', () => {
@@ -11,6 +11,24 @@ describe('information architecture', () => {
       expect(item.path.startsWith('admin')).toBe(true);
       expect(everyday).not.toContain(item.path);
     }
+  });
+
+  it('lists each administration destination only for the access the server granted', () => {
+    const labels = (access: { admin: boolean; connections: boolean }) =>
+      adminNavFor(access).map((item) => item.label);
+    expect(labels({ admin: true, connections: true })).toEqual([
+      'Configuration',
+      'Connections',
+      'Models',
+      'Audit history',
+    ]);
+    // A platform that predates connections grants only the earlier destinations.
+    expect(labels({ admin: true, connections: false })).toEqual(['Configuration', 'Audit history']);
+    expect(labels({ admin: false, connections: true })).toEqual(['Connections', 'Models']);
+    expect(labels({ admin: false, connections: false })).toEqual([]);
+    expect(adminNavFor({ admin: true, connections: true, platformAdmin: true }).at(-1)?.label).toBe(
+      'Onboard initiative',
+    );
   });
 
   it('never exposes agent or protocol terms in navigation or capability names', () => {
