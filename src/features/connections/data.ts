@@ -25,6 +25,7 @@ export function useScope(): { initiative_id?: string } {
 }
 
 export const connectionsKey = (initiativeId: string) => [initiativeId, 'connections'];
+export const statusKey = (initiativeId: string) => [initiativeId, 'platform-status'];
 export const assignmentsKey = (initiativeId: string) => [initiativeId, 'assignments'];
 
 export function useConnections() {

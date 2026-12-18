@@ -108,6 +108,16 @@ export function ConnectionDialog({
     base?.settings[setting] ??
     spec?.settings.find((item) => item.name === setting)?.default ??
     '';
+  // Any provider setting is part of where the credential is sent.
+  const moved =
+    !!base && settingNames.some((key) => value(key).trim() !== (base.settings[key] ?? ''));
+  const urlSetting = spec?.settings.find((item) => item.kind === 'url');
+  let host: string | null = null;
+  try {
+    host = urlSetting ? new URL(value(urlSetting.name).trim()).hostname || null : null;
+  } catch {
+    host = null;
+  }
   const modes = spec?.access_modes ?? [base?.access ?? 'read_only'];
   const chosenAccess = modes.includes(access) ? access : modes[0];
   const idValid = KEBAB.test(connectionId);
@@ -278,6 +288,15 @@ export function ConnectionDialog({
           );
         })}
 
+        <div role="status">
+          {moved ? (
+            <p className="notice">
+              Changing these settings changes where the credential is sent. After saving, the
+              platform stops using this connection until it is tested again and the test succeeds.
+            </p>
+          ) : null}
+        </div>
+
         <label htmlFor={`${ids}-access`}>Access</label>
         <select
           id={`${ids}-access`}
@@ -319,13 +338,28 @@ export function ConnectionDialog({
           <p>
             Credentials are stored in AWS Secrets Manager under the name below and are never entered
             in this console. Create that secret first; the platform reads it when you test the
-            connection.
+            connection, and does not use the connection until a test succeeds.
           </p>
           <SecretName value={secretRef} ready={!!base || idValid} />
           {spec ? (
             <>
               <p>{spec.credential_help}</p>
               <SecretFields alternatives={spec.secret_fields} />
+              <p>
+                The secret must also say where it may be used: <code>allowed_initiatives</code>, a
+                list of the IDs of every initiative chosen above
+                {host ? (
+                  <>
+                    , and <code>allowed_hosts</code>, a list holding the exact host of the URL above
+                    (<code>{host}</code>)
+                  </>
+                ) : spec.settings.some((item) => item.kind === 'url') ? (
+                  <>
+                    , and <code>allowed_hosts</code>, a list holding the exact host of the URL above
+                  </>
+                ) : null}
+                . The platform refuses to send the credential anywhere else.
+              </p>
             </>
           ) : null}
         </fieldset>

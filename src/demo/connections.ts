@@ -7,8 +7,10 @@ import type {
   AssignmentSlot,
   AssignmentView,
   AuditEvent,
+  CapabilityId,
   ConnectionTarget,
   ConnectionView,
+  PlatformStatus,
   ProviderSpec,
   ResourceType,
   ValidationCode,
@@ -26,6 +28,12 @@ export interface StoredSecret {
   version: number;
   rotated_at: string;
   problem: ValidationCode | null;
+  /**
+   * The hosts and initiatives the secret document allows. Left out, the demo behaves as if the
+   * administrator wrote them correctly.
+   */
+  allowed_hosts?: string[] | null;
+  allowed_initiatives?: string[];
 }
 
 export interface ConnectionState {
@@ -36,6 +44,8 @@ export interface ConnectionState {
   platformAudit: AuditEvent[];
   /** Simulates an audit trail that cannot record: changes are saved and say so. */
   auditUnrecorded: boolean;
+  /** Capabilities this simulated deployment lacks, each with the reason code it reports. */
+  unavailable: Partial<Record<CapabilityId, string>>;
   /** Initiatives created in this tab, with the administrator each was given. */
   onboarded: { initiative_id: string; name: string; administrator_id: string }[];
 }
@@ -210,6 +220,7 @@ function seedConnection(
     initiatives: ['atlas-travel'],
     status: 'enabled',
     health: 'healthy',
+    validation_required: false,
     last_validated_at: seededAt,
     last_error: null,
     secret_version: `demo-version-0001-${id}`,
@@ -282,6 +293,7 @@ export function seedConnections(): ConnectionState {
     providerFailures: {},
     platformAudit: [],
     auditUnrecorded: false,
+    unavailable: {},
     onboarded: [],
   };
 }
@@ -353,10 +365,36 @@ function secretFor(state: DemoState, name: string): StoredSecret {
   return state.secrets[name];
 }
 
+/** The host a credential would be sent to. A database connection has none to approve. */
+function boundHost(connection: StoredConnection): string | null {
+  const spec = CATALOG.find((item) => item.provider_id === connection.provider_id);
+  const setting = spec?.settings.find((item) => item.kind === 'url');
+  if (!setting) return null;
+  try {
+    return new URL(connection.settings[setting.name]).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the secret itself allows this use: its initiatives and the host it is sent to. */
+function secretScope(secret: StoredSecret, connection: StoredConnection): ValidationCode | null {
+  const allowed = secret.allowed_initiatives;
+  if (allowed && connection.initiatives.some((id) => !allowed.includes(id))) {
+    return 'secret_initiatives_not_allowed';
+  }
+  const host = boundHost(connection);
+  if (host === null || secret.allowed_hosts === undefined) return null;
+  if (secret.allowed_hosts === null) return 'secret_endpoint_unbound';
+  return secret.allowed_hosts.includes(host) ? null : 'endpoint_not_approved';
+}
+
 /** What validating this connection finds right now. */
 function probe(state: DemoState, connection: StoredConnection): ValidationCode | null {
+  const secret = secretFor(state, connection.secret_ref);
   return (
-    secretFor(state, connection.secret_ref).problem ??
+    secret.problem ??
+    secretScope(secret, connection) ??
     state.providerFailures[connection.provider_id] ??
     connection.fault
   );
@@ -368,8 +406,26 @@ function validate(state: DemoState, connection: StoredConnection) {
     health: error ? 'unhealthy' : 'healthy',
     last_error: error,
     last_validated_at: now(),
+    // Only a test that succeeds lets the platform use a new or changed endpoint.
+    validation_required: error ? !!connection.validation_required : false,
   });
 }
+
+/** Testing needs the deployment's validator; knowledge databases have their own. */
+function requireValidator(state: DemoState, connection: StoredConnection) {
+  const capability: CapabilityId =
+    connection.resource_type === 'knowledge' ? 'knowledge_validation' : 'connection_validation';
+  if (state.unavailable?.[capability]) fail(503, 'validation_unavailable');
+}
+
+const CAPABILITIES: CapabilityId[] = [
+  'connection_validation',
+  'knowledge_validation',
+  'enterprise_gateway',
+  'workspace_git',
+  'durable_approvals',
+  'model_inventory',
+];
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
@@ -455,10 +511,26 @@ function slotsFor(profile: InitiativeProfile): AssignmentSlot[] {
   return slots;
 }
 
-function targetFor(resourceType: ResourceType, target: unknown): AssignmentView['target'] {
+/** What the simulated provider lists for this connection: repositories belong to its owner. */
+function targetsOf(connection: StoredConnection): ConnectionTarget[] {
+  const items = TARGETS[connection.resource_type ?? 'servicenow'];
+  if (connection.resource_type !== 'git_repository') return items;
+  const { owner, group, workspace } = connection.settings;
+  const account = owner ?? group ?? workspace ?? 'example-org';
+  return items.map((item) => ({
+    ...item,
+    id: `${account}/${item.attributes.repository}`,
+    name: `${account}/${item.attributes.repository}`,
+    attributes: { ...item.attributes, owner: account },
+  }));
+}
+
+/** The target must be one this connection lists: another connection's target is refused. */
+function targetFor(connection: StoredConnection, target: unknown): AssignmentView['target'] {
   const value = (target ?? {}) as Record<string, unknown>;
+  const resourceType = connection.resource_type;
   if (resourceType === 'git_repository') {
-    const known = TARGETS.git_repository.some(
+    const known = targetsOf(connection).some(
       (item) =>
         item.attributes.owner === value.owner && item.attributes.repository === value.repository,
     );
@@ -466,7 +538,7 @@ function targetFor(resourceType: ResourceType, target: unknown): AssignmentView[
     return { owner: String(value.owner), repository: String(value.repository) };
   }
   if (resourceType === 'knowledge') {
-    const known = TARGETS.knowledge.some((item) => item.attributes.table === value.table);
+    const known = targetsOf(connection).some((item) => item.attributes.table === value.table);
     const isolation = String(value.isolation);
     if (
       !known ||
@@ -485,6 +557,36 @@ function targetFor(resourceType: ResourceType, target: unknown): AssignmentView[
 
 export const connectionOperations: Record<string, PlatformHandler> = {
   'platform.access': ({ persona }) => ({ platform_admin: !!persona.platformAdmin }),
+
+  'platform.status': ({ state, persona }, request): PlatformStatus => {
+    const scope = authorize(persona, request);
+    const items = state.connections.filter(
+      (item) => scope.all || item.initiatives.includes(scope.initiativeId!),
+    );
+    const count = (test: (item: StoredConnection) => boolean) => items.filter(test).length;
+    const unavailable = state.unavailable ?? {};
+    return {
+      configuration_store: 'seed',
+      capabilities: CAPABILITIES.map((id) => ({
+        id,
+        available: !unavailable[id],
+        detail_code: unavailable[id] ?? null,
+      })),
+      gateway_targets: ['Jira', 'ServiceNow', 'RemoteGit'].map((name) => ({
+        name,
+        configured: !unavailable.enterprise_gateway,
+      })),
+      connections: {
+        total: items.length,
+        enabled: count((item) => item.status === 'enabled'),
+        disabled: count((item) => item.status !== 'enabled'),
+        healthy: count((item) => item.health === 'healthy'),
+        unhealthy: count((item) => item.health === 'unhealthy'),
+        unknown: count((item) => item.health === 'unknown'),
+        validation_required: count((item) => !!item.validation_required),
+      },
+    };
+  },
 
   'connection.catalog': ({ persona }, request) => {
     authorize(persona, request);
@@ -527,7 +629,9 @@ export const connectionOperations: Record<string, PlatformHandler> = {
       ...checkedFields(state, spec, request),
       secret_ref: request.secret_ref,
       status: 'enabled',
+      // Creating reads no secret and contacts nobody: the first test does.
       health: 'unknown',
+      validation_required: true,
       last_validated_at: null,
       last_error: null,
       secret_version: null,
@@ -558,7 +662,10 @@ export const connectionOperations: Record<string, PlatformHandler> = {
     ) {
       fail(409, 'connection_in_use');
     }
+    // Pointing the connection somewhere else means it has to prove itself again.
+    const moved = JSON.stringify(fields.settings) !== JSON.stringify(connection.settings);
     Object.assign(connection, fields, { revision: connection.revision + 1, updated_at: now() });
+    if (moved) Object.assign(connection, { validation_required: true, health: 'unknown' });
     return view(
       connection,
       scope,
@@ -590,6 +697,7 @@ export const connectionOperations: Record<string, PlatformHandler> = {
     const { state, persona } = context;
     const scope = authorize(persona, request);
     const connection = find(state, scope, request.connection_id);
+    requireValidator(state, connection);
     validate(state, connection);
     auditPlatform(context, 'connection.validated', 'connection', connection.connection_id);
     return view(connection, scope);
@@ -600,6 +708,7 @@ export const connectionOperations: Record<string, PlatformHandler> = {
     platformAdmin(persona);
     const scope = authorize(persona, {});
     const connection = find(state, scope, request.connection_id);
+    requireValidator(state, connection);
     const secret = secretFor(state, connection.secret_ref);
     // The demo stands in for the administrator having stored a new, working credential.
     if (!secret.problem) {
@@ -623,14 +732,17 @@ export const connectionOperations: Record<string, PlatformHandler> = {
     const scope = authorize(persona, request);
     const connection = find(state, scope, request.connection_id);
     if (connection.status !== 'enabled') fail(409, 'connection_disabled');
+    requireValidator(state, connection);
     if (probe(state, connection)) fail(409, 'connection_test_failed');
     const query = String(request.query ?? '')
       .trim()
       .toLowerCase();
     return {
-      items: TARGETS[connection.resource_type ?? 'servicenow'].filter(
+      items: targetsOf(connection).filter(
         (item) => !query || item.name.toLowerCase().includes(query),
       ),
+      connection_id: connection.connection_id,
+      connection_revision: connection.revision,
     };
   },
 
@@ -671,6 +783,13 @@ export const connectionOperations: Record<string, PlatformHandler> = {
           item.logical_resource_id === request.logical_resource_id,
       ) ?? fail(409, 'unknown_resource');
     if (connection.status !== 'enabled') fail(409, 'connection_disabled');
+    // The target was listed with one revision of the connection; it may point elsewhere now.
+    if (
+      request.connection_revision !== undefined &&
+      request.connection_revision !== connection.revision
+    ) {
+      fail(409, 'stale_connection');
+    }
     const expected = profile.integrations.git.provider;
     if (
       slot.resource_type === 'git_repository' &&
@@ -686,7 +805,7 @@ export const connectionOperations: Record<string, PlatformHandler> = {
       if (connection.access !== 'read_write') fail(409, 'connection_read_only');
       if (!slot.write_allowed) fail(409, 'write_policy_disabled');
     }
-    const target = targetFor(slot.resource_type, request.target);
+    const target = targetFor(connection, request.target);
     const sameSlot = (item: AssignmentView) =>
       item.initiative_id === initiativeId &&
       item.resource_type === slot.resource_type &&
@@ -786,12 +905,27 @@ function change(apply: (state: DemoState) => void) {
  * simulated Secrets Manager holds and how a provider answers.
  */
 export const demoControl = {
-  /** `null` stores a new working version; a code makes reading the secret fail that way. */
-  secret(name: string, problem: ValidationCode | null) {
+  /**
+   * `null` stores a new working version; a code makes reading the secret fail that way. `scope`
+   * is what the stored document allows: `allowed_hosts: null` is a document without that field.
+   */
+  secret(
+    name: string,
+    problem: ValidationCode | null,
+    scope: Pick<StoredSecret, 'allowed_hosts' | 'allowed_initiatives'> = {},
+  ) {
     change((state) => {
       const secret = secretFor(state, name);
-      Object.assign(secret, { problem, rotated_at: now() });
+      Object.assign(secret, { problem, rotated_at: now() }, scope);
       if (!problem) secret.version += 1;
+    });
+  },
+  /** A reason code makes the deployment report that capability as unavailable. */
+  capability(id: CapabilityId, unavailable: string | null) {
+    change((state) => {
+      state.unavailable ??= {};
+      if (unavailable) state.unavailable[id] = unavailable;
+      else delete state.unavailable[id];
     });
   },
   provider(providerId: string, failure: ValidationCode | null) {

@@ -78,6 +78,8 @@ const MESSAGES: Record<string, string> = {
   invalid_model: 'The platform did not accept this model deployment. Check each field.',
   model_inventory_unavailable:
     'The list of available models cannot be read in this deployment. Enter the identifier by hand.',
+  validation_unavailable:
+    'This deployment cannot test connections right now, so nothing was checked. Try again later or tell a platform administrator.',
   invalid_request: 'The platform did not accept this request. Check each field and try again.',
   network: 'The platform could not be reached. The outcome of the request is unknown.',
 };
@@ -93,6 +95,12 @@ const VALIDATION: Record<string, string> = {
   secret_unavailable: 'AWS Secrets Manager could not be reached. Try again shortly.',
   secret_missing_fields:
     'The secret does not hold the fields this provider needs. Add the required fields, then press Rotate credentials.',
+  secret_endpoint_unbound:
+    'The secret does not say which hosts it may be sent to. Add "allowed_hosts" to the secret with the host of this connection\'s URL, then test again.',
+  endpoint_not_approved:
+    'The host in this connection\'s URL is not listed in the secret\'s "allowed_hosts". Add the host to the secret, or correct the URL, then test again.',
+  secret_initiatives_not_allowed:
+    'The secret\'s "allowed_initiatives" does not cover every initiative this connection is offered to. Add the missing initiatives to the secret, or offer the connection to fewer initiatives, then test again.',
   credential_rejected:
     'The provider rejected the credential. Store a valid credential in the secret, then press Rotate credentials.',
   permission_denied:

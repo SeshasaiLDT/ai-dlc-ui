@@ -94,8 +94,18 @@ after itself):
 15. Models are listed by role; a platform administrator registers, enables and disables a
     deployment. Onboarding is validated (`dry_run`) without creating an initiative.
 
+16. With the first connection's target listing held back (`page.route`), the administrator
+    switches connection in the assignment dialog: nothing of the first connection is shown when its
+    answer arrives late, nothing can be saved until a target of the chosen connection is picked,
+    the assignment carries that connection's ID and revision, and the platform refuses an older
+    `connection_revision` (`stale_connection`).
+
+The first test also checks that a new connection shows **Test required** until its test succeeds,
+and that the deployment status counts it.
+
 Secret documents sent to the control endpoint carry `allowed_initiatives` as well as the provider's
-fields. Target names are never written in the spec: it reads them from the console.
+fields, and for HTTP providers `allowed_hosts` with the exact host of the connection's URL
+(`["api.github.com"]`); the pgvector secret needs none. Target names are never written in the spec: it reads them from the console.
 
 ## Provisioning for staging
 

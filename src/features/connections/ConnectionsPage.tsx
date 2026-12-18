@@ -12,6 +12,7 @@ import { useInitiative } from '../shell/InitiativeLayout';
 import { Assignments } from './Assignments';
 import { AuditPanel, PlatformAuditRecords } from './AuditPanel';
 import { ConnectionDialog } from './ConnectionDialog';
+import { DeploymentStatus } from './DeploymentStatus';
 import {
   ACCESS_LABELS,
   connectionsKey,
@@ -19,6 +20,7 @@ import {
   hasCode,
   isForbidden,
   shortVersion,
+  statusKey,
   useCatalog,
   useConnections,
   useInitiativeChoices,
@@ -52,6 +54,7 @@ export function ConnectionsPage() {
         : [...(items ?? []), view],
     );
     void client.invalidateQueries({ queryKey: connectionsKey(initiativeId) });
+    void client.invalidateQueries({ queryKey: statusKey(initiativeId) });
   };
   const done = (text: string, view: ConnectionView) => {
     adopt(view);
@@ -88,6 +91,8 @@ export function ConnectionsPage() {
           </p>
         ) : null}
       </div>
+
+      <DeploymentStatus />
 
       <h2>Available connections</h2>
       {connections.isPending ? <Loading label="Loading connections…" /> : null}
@@ -166,15 +171,19 @@ function ConnectionCard({
   adopt: (view: ConnectionView) => void;
   onOpen: (kind: 'edit' | 'status' | 'rotate') => void;
 }) {
-  const { access } = useInitiative();
+  const { initiativeId, access } = useInitiative();
   const { call } = usePlatform();
+  const client = useQueryClient();
   const scope = useScope();
   const initiatives = useInitiativeChoices();
   const test = useMutation({
     mutationFn: () =>
       call('connection.test', { connection_id: connection.connection_id, ...scope }),
     onSuccess: adopt,
+    // A refused test may mean what is shown is out of date.
+    onError: () => client.invalidateQueries({ queryKey: connectionsKey(initiativeId) }),
   });
+  const untested = connection.validation_required === true;
   const name = connection.display_name;
   const [health, tone] = HEALTH[connection.health] ?? HEALTH.unknown;
   const enabled = connection.status === 'enabled';
@@ -188,7 +197,19 @@ function ConnectionCard({
       <p className="badges">
         <StatusBadge label={health} tone={tone} />{' '}
         <StatusBadge label={enabled ? 'Enabled' : 'Disabled'} tone={enabled ? 'good' : 'neutral'} />
+        {untested ? (
+          <>
+            {' '}
+            <StatusBadge label="Test required" tone="warn" />
+          </>
+        ) : null}
       </p>
+      {untested ? (
+        <p className="notice" data-testid={`untested-${connection.connection_id}`}>
+          This connection is new or its address was changed. The platform will not use it until a
+          test succeeds.
+        </p>
+      ) : null}
       <dl className="facts compact">
         <dt>Provider</dt>
         <dd>{connection.provider_label}</dd>
@@ -218,7 +239,12 @@ function ConnectionCard({
         <p className="state state-error">{problem}</p>
       ) : null}
       <div className="actions">
-        <button type="button" disabled={test.isPending} onClick={() => test.mutate()}>
+        <button
+          type="button"
+          className={untested ? 'primary' : undefined}
+          disabled={test.isPending}
+          onClick={() => test.mutate()}
+        >
           Test {name}
         </button>
         {access.platformAdmin ? (
@@ -249,7 +275,9 @@ function ConnectionCard({
       </div>
       {test.error ? (
         <p className="state state-error" role="alert">
-          {describeError(test.error)}
+          {hasCode(test.error, 'stale_connection')
+            ? 'This connection was changed while it was being tested, so the result was discarded. The list has been reloaded: test it again.'
+            : describeError(test.error)}
         </p>
       ) : null}
       {access.platformAdmin ? (
@@ -329,10 +357,13 @@ function RotateDialog({
   adopt: (view: ConnectionView) => void;
   onClose: () => void;
 }) {
+  const { initiativeId } = useInitiative();
   const { call } = usePlatform();
+  const client = useQueryClient();
   const rotate = useMutation({
     mutationFn: () => call('connection.rotate', { connection_id: connection.connection_id }),
     onSuccess: adopt,
+    onError: () => client.invalidateQueries({ queryKey: connectionsKey(initiativeId) }),
   });
   const current = rotate.data ?? connection;
   return (
@@ -380,7 +411,9 @@ function RotateDialog({
       </div>
       {rotate.error ? (
         <p className="state state-error" role="alert">
-          {describeError(rotate.error)}
+          {hasCode(rotate.error, 'stale_connection')
+            ? 'This connection was changed while the secret was being read, so the result was discarded. Close this, check the connection and try again.'
+            : describeError(rotate.error)}
         </p>
       ) : null}
       <div className="actions">

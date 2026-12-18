@@ -1,8 +1,8 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { usePlatform, useSession } from '../../app/PlatformContext';
 import { Dialog } from '../../components/Dialog';
-import { describeError } from '../../platform/errors';
+import { describeError, PlatformError } from '../../platform/errors';
 import type {
   AccessMode,
   AssignmentSlot,
@@ -16,6 +16,7 @@ import { useInitiative } from '../shell/InitiativeLayout';
 import {
   ACCESS_LABELS,
   assignmentsKey,
+  connectionsKey,
   describeTarget,
   hasCode,
   ISOLATION,
@@ -36,6 +37,33 @@ const TARGET_NOUN: Record<string, [string, string]> = {
   git_repository: ['Repository', 'repositories'],
   knowledge: ['Table', 'tables'],
 };
+
+/** A chosen target, with the connection it belongs to. It is only ever saved with that one. */
+interface Choice {
+  connectionId: string;
+  /**
+   * The connection revision the target was listed with. `null` for the target of the saved
+   * assignment until that connection lists it again; if it does not, the choice is dropped.
+   */
+  revision: number | null;
+  attributes: ConnectionTarget['attributes'];
+}
+
+/** A target can serve a resource only if it is the kind of thing that resource is. */
+const fits = (type: string, attributes: ConnectionTarget['attributes']) =>
+  type === 'git_repository'
+    ? !!attributes.owner && !!attributes.repository
+    : type === 'knowledge'
+      ? !!attributes.table
+      : false;
+const same = (
+  type: string,
+  a: ConnectionTarget['attributes'],
+  b: ConnectionTarget['attributes'],
+) =>
+  type === 'git_repository'
+    ? a.owner === b.owner && a.repository === b.repository
+    : a.table === b.table && (a.namespace ?? null) === (b.namespace ?? null);
 
 /** Choose the connection, the access and the target that serve one resource of the initiative. */
 export function AssignDialog({
@@ -77,9 +105,15 @@ export function AssignDialog({
   const connection = candidates.find((item) => item.connection_id === connectionId);
   const [access, setAccess] = useState<AccessMode>(current?.access ?? 'read_only');
   const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<ConnectionTarget['attributes'] | null>(
+  const [picked, setPicked] = useState<Choice | null>(
     current && current.connection_id === connectionId
-      ? (current.target as Record<string, string>)
+      ? {
+          connectionId,
+          revision: null,
+          attributes: Object.fromEntries(
+            Object.entries(current.target).filter(([, value]) => typeof value === 'string'),
+          ) as Record<string, string>,
+        }
       : null,
   );
   const [isolation, setIsolation] = useState<KnowledgeIsolation>(
@@ -99,20 +133,50 @@ export function AssignDialog({
 
   const picksTarget = type === 'git_repository' || type === 'knowledge';
   const search = useDebounced(query.trim());
+  const revision = connection?.revision ?? null;
+  // One cache entry per connection and revision: an answer for another connection, however late
+  // it arrives, lands in that connection's entry and never in what is shown for this one.
   const targets = useQuery({
-    queryKey: [initiativeId, 'connection-targets', connectionId, search],
+    queryKey: [initiativeId, 'connection-targets', connectionId, revision, search],
     enabled: !!connection && type !== 'servicenow',
-    queryFn: async () =>
-      (
-        await call('connection.targets', {
-          connection_id: connectionId,
-          ...scope,
-          ...(search ? { query: search } : {}),
-        })
-      ).items,
-    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const answer = await call('connection.targets', {
+        connection_id: connectionId,
+        ...scope,
+        ...(search ? { query: search } : {}),
+      });
+      if (answer.connection_id !== connectionId) throw new PlatformError(502, 'targets_mismatch');
+      return answer;
+    },
+    // While a search is refined the previous results stay, but only those of this same
+    // connection at this same revision. Switching connection shows nothing until it answers.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === connectionId && previousQuery.queryKey[3] === revision
+        ? previous
+        : undefined,
     staleTime: 30_000,
   });
+  /** The targets on screen, all of them listed with `source.connection_revision`. */
+  const source = connection && targets.data?.connection_id === connectionId ? targets.data : null;
+  const listed = (source?.items ?? []).filter(
+    (item) => !picksTarget || fits(type, item.attributes),
+  );
+  // The saved assignment's target is kept only if this connection, as it is now, still lists it.
+  if (picked && picked.revision === null && source && !targets.isPlaceholderData) {
+    const confirmed =
+      picked.connectionId === source.connection_id &&
+      listed.some((item) => same(type, item.attributes, picked.attributes));
+    setPicked(confirmed ? { ...picked, revision: source.connection_revision } : null);
+  }
+  // A choice counts only for the connection it came from, at the revision it was listed with.
+  const chosen =
+    picked &&
+    source &&
+    picked.connectionId === connectionId &&
+    picked.revision === source.connection_revision &&
+    fits(type, picked.attributes)
+      ? picked.attributes
+      : null;
   const options = runtime.ext.options;
   const profile = useQuery({
     queryKey: [initiativeId, 'options'],
@@ -120,37 +184,53 @@ export function AssignDialog({
     queryFn: () => options!.get(token, { initiative_id: initiativeId }),
   });
 
-  const matches = (target: ConnectionTarget) =>
-    !!picked &&
-    (type === 'git_repository'
-      ? target.attributes.owner === picked.owner &&
-        target.attributes.repository === picked.repository
-      : target.attributes.table === picked.table &&
-        (target.attributes.namespace ?? null) === (picked.namespace ?? null));
+  const matches = (target: ConnectionTarget) => !!chosen && same(type, target.attributes, chosen);
   const target = (): AssignmentTarget | null => {
     if (!picksTarget) return {};
-    if (!picked) return null;
+    if (!chosen) return null;
     return type === 'git_repository'
-      ? { owner: picked.owner, repository: picked.repository }
-      : { table: picked.table, namespace: picked.namespace ?? null, isolation };
+      ? { owner: chosen.owner, repository: chosen.repository }
+      : { table: chosen.table, namespace: chosen.namespace ?? null, isolation };
+  };
+  // What is sent is fixed when Save is pressed, so nothing chosen later can ride along.
+  const submission = () => {
+    const chosenTarget = target();
+    if (!connection || connection.resource_type !== type || !chosenTarget) return null;
+    if (picksTarget && (!source || targets.isFetching)) return null;
+    return {
+      initiative_id: initiativeId,
+      connection_id: connection.connection_id,
+      logical_resource_id: slot.logical_resource_id,
+      access: chosenAccess,
+      target: chosenTarget,
+      connection_revision: source?.connection_revision ?? connection.revision,
+      expected_revision: base?.revision ?? null,
+    };
   };
 
   const save = useMutation({
-    mutationFn: () =>
-      call('connection.assign', {
-        initiative_id: initiativeId,
-        connection_id: connectionId,
-        logical_resource_id: slot.logical_resource_id,
-        access: chosenAccess,
-        target: target()!,
-        expected_revision: base?.revision ?? null,
-      }),
+    mutationFn: (request: NonNullable<ReturnType<typeof submission>>) =>
+      call('connection.assign', request),
     onSuccess: onSaved,
     onSettled: () => {
       locked.current = false;
     },
   });
   const stale = hasCode(save.error, 'stale_assignment');
+  const moved = hasCode(save.error, 'stale_connection');
+  const [reloading, setReloading] = useState(false);
+  /** Reads the connections and this connection's targets again. The choice has to be made anew. */
+  const reloadTargets = async () => {
+    setReloading(true);
+    setPicked(null);
+    save.reset();
+    try {
+      await client.invalidateQueries({ queryKey: connectionsKey(initiativeId) });
+      await client.invalidateQueries({ queryKey: [initiativeId, 'connection-targets'] });
+    } finally {
+      setReloading(false);
+    }
+  };
   const loadCurrent = async () => {
     try {
       const latest = await client.fetchQuery({
@@ -193,16 +273,18 @@ export function AssignDialog({
   const [noun, plural] = TARGET_NOUN[type] ?? ['Target', 'targets'];
   const nameOf = (id: string) =>
     connections.find((item) => item.connection_id === id)?.display_name ?? id;
-  const ready = !!connection && !!target() && !stale;
+  const loadingTargets = !!connection && type !== 'servicenow' && (targets.isFetching || reloading);
+  const ready = !!submission() && !reloading && !stale && !moved;
 
   return (
     <Dialog title={title} onClose={onClose}>
       <form
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
-          if (!ready || locked.current) return;
+          const request = submission();
+          if (!ready || !request || locked.current) return;
           locked.current = true;
-          save.mutate();
+          save.mutate(request);
         }}
       >
         <p>
@@ -219,17 +301,25 @@ export function AssignDialog({
         <label htmlFor={`${ids}-connection`}>Connection</label>
         <select
           id={`${ids}-connection`}
-          value={connectionId}
+          value={connection ? connectionId : ''}
           onChange={(event) => {
+            // The target chosen so far belongs to the connection being left.
             setConnectionId(event.target.value);
             setPicked(null);
             setQuery('');
+            save.reset();
           }}
         >
+          {connection ? null : (
+            <option value="" disabled>
+              Choose a connection
+            </option>
+          )}
           {candidates.map((item) => (
             <option key={item.connection_id} value={item.connection_id}>
               {item.display_name} ({item.provider_label}
-              {item.status === 'enabled' ? '' : ', disabled'})
+              {item.status === 'enabled' ? '' : ', disabled'}
+              {item.validation_required === true ? ', test required' : ''})
             </option>
           ))}
         </select>
@@ -267,26 +357,41 @@ export function AssignDialog({
               onChange={(event) => setQuery(event.target.value)}
             />
             <p className="meta" role="status">
-              {targets.isFetching
-                ? `Searching ${plural}…`
-                : targets.data
-                  ? `${targets.data.length} ${targets.data.length === 1 ? noun.toLowerCase() : plural} found`
+              {loadingTargets
+                ? source
+                  ? `Searching ${plural}…`
+                  : `Loading ${plural} from ${connection?.display_name ?? 'the connection'}…`
+                : source
+                  ? `${listed.length} ${listed.length === 1 ? noun.toLowerCase() : plural} found`
                   : ''}
             </p>
-            {targets.error ? (
-              <p className="state state-error" role="alert">
-                {describeError(targets.error)}
-              </p>
+            {targets.error && !loadingTargets ? (
+              <div className="state state-error" role="alert">
+                <p>
+                  {hasCode(targets.error, 'stale_connection')
+                    ? `This connection changed while its ${plural} were being listed, so the list was discarded.`
+                    : describeError(targets.error)}
+                </p>
+                <button type="button" onClick={() => void reloadTargets()}>
+                  Reload {plural}
+                </button>
+              </div>
             ) : null}
-            {targets.data?.length ? (
+            {source && listed.length ? (
               <div className="choice-list">
-                {targets.data.map((item) => (
+                {listed.map((item) => (
                   <label className="check" key={item.id}>
                     <input
                       type="radio"
                       name={`${ids}-target`}
                       checked={matches(item)}
-                      onChange={() => setPicked(item.attributes)}
+                      onChange={() =>
+                        setPicked({
+                          connectionId: source.connection_id,
+                          revision: source.connection_revision,
+                          attributes: item.attributes,
+                        })
+                      }
                     />
                     <span>
                       {item.name}
@@ -298,10 +403,10 @@ export function AssignDialog({
                 ))}
               </div>
             ) : null}
-            {picked && !targets.data?.some(matches) ? (
+            {chosen && !listed.some(matches) ? (
               <p className="meta">
                 Selected:{' '}
-                {[picked.owner ?? picked.namespace, picked.repository ?? picked.table]
+                {[chosen.owner ?? chosen.namespace, chosen.repository ?? chosen.table]
                   .filter(Boolean)
                   .join(type === 'knowledge' ? '.' : '/')}
               </p>
@@ -341,13 +446,13 @@ export function AssignDialog({
                 {describeError(targets.error)}
               </p>
             ) : null}
-            {profile.data && targets.data ? (
+            {profile.data && source ? (
               <ul className="rows">
                 {profile.data.jira_projects.map((key) => (
                   <li key={key}>
                     <code>{key}</code>
                     <span>
-                      {targets.data.some((item) => item.id === key)
+                      {source.items.some((item) => item.id === key)
                         ? 'Reachable'
                         : 'Not reachable with this credential'}
                     </span>
@@ -372,8 +477,15 @@ export function AssignDialog({
             <p>
               {stale
                 ? 'Someone else changed this assignment. Nothing was saved, and your choices are still shown here.'
-                : describeError(save.error)}
+                : moved
+                  ? `This connection was changed after its ${plural} were listed, so nothing was saved. Reload the ${plural} and choose again.`
+                  : describeError(save.error)}
             </p>
+            {moved ? (
+              <button type="button" onClick={() => void reloadTargets()}>
+                Reload {plural}
+              </button>
+            ) : null}
             {stale ? (
               <button type="button" onClick={() => void loadCurrent()}>
                 Load the current assignment

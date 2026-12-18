@@ -327,6 +327,8 @@ export interface Operations {
     response: OnboardingResult;
   };
   'platform.access': { request: Record<string, never>; response: { platform_admin: boolean } };
+  /** What this deployment can do and how its connections are doing. Either administrator. */
+  'platform.status': { request: MaybeInitiative; response: PlatformStatus };
   'connection.catalog': { request: MaybeInitiative; response: { providers: ProviderSpec[] } };
   'connection.list': { request: MaybeInitiative; response: { items: ConnectionView[] } };
   'connection.get': {
@@ -360,7 +362,11 @@ export interface Operations {
     request: { connection_id: string; enabled: boolean; expected_revision: number };
     response: ConnectionView;
   };
-  /** A failed test is a normal answer: `health: "unhealthy"` with `last_error`. */
+  /**
+   * A failed test is a normal answer: `health: "unhealthy"` with `last_error`. 503
+   * `validation_unavailable` when the deployment cannot test; 409 `stale_connection` when the
+   * connection changed while it was being tested (the result is discarded).
+   */
   'connection.test': {
     request: MaybeInitiative & { connection_id: string };
     response: ConnectionView;
@@ -368,7 +374,8 @@ export interface Operations {
   'connection.rotate': { request: { connection_id: string }; response: ConnectionView };
   'connection.targets': {
     request: MaybeInitiative & { connection_id: string; query?: string };
-    response: { items: ConnectionTarget[] };
+    /** Names the connection, and its revision, that these targets were read with. */
+    response: { items: ConnectionTarget[]; connection_id: string; connection_revision: number };
   };
   'connection.assignments': { request: InInitiative; response: AssignmentList };
   'connection.assign': {
@@ -377,6 +384,11 @@ export interface Operations {
       logical_resource_id: string;
       access: AccessMode;
       target: AssignmentTarget;
+      /**
+       * The connection revision the target was listed with. 409 `stale_connection` when the
+       * connection has changed since.
+       */
+      connection_revision?: number;
       /** `null` creates; a number changes (or re-activates) the existing assignment. */
       expected_revision: number | null;
     };
@@ -468,6 +480,9 @@ export type ValidationCode =
   | 'secret_malformed'
   | 'secret_unavailable'
   | 'secret_missing_fields'
+  | 'secret_endpoint_unbound'
+  | 'endpoint_not_approved'
+  | 'secret_initiatives_not_allowed'
   | 'credential_rejected'
   | 'permission_denied'
   | 'endpoint_not_found'
@@ -493,6 +508,11 @@ export interface ConnectionView {
   initiatives: string[];
   status: 'enabled' | 'disabled';
   health: 'unknown' | 'healthy' | 'unhealthy';
+  /**
+   * The endpoint is new or was changed: the platform does not use the connection until a test
+   * succeeds.
+   */
+  validation_required: boolean;
   last_validated_at: string | null;
   last_error: ValidationCode | null;
   secret_version: string | null;
@@ -502,6 +522,29 @@ export interface ConnectionView {
   updated_at: string;
   /** On changes only: false when it was saved but the audit record could not be written. */
   audit_recorded?: boolean | null;
+}
+
+export type CapabilityId =
+  | 'connection_validation'
+  | 'knowledge_validation'
+  | 'enterprise_gateway'
+  | 'workspace_git'
+  | 'durable_approvals'
+  | 'model_inventory';
+
+export interface PlatformStatus {
+  configuration_store: 'seed' | 'dynamodb';
+  capabilities: { id: CapabilityId; available: boolean; detail_code: string | null }[];
+  gateway_targets: { name: string; configured: boolean }[];
+  connections: {
+    total: number;
+    enabled: number;
+    disabled: number;
+    healthy: number;
+    unhealthy: number;
+    unknown: number;
+    validation_required: number;
+  };
 }
 
 export interface ConnectionTarget {

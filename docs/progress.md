@@ -30,6 +30,11 @@ escalation) and Onboard initiative. See [connections.md](connections.md) and
 administrator persona (Pat Platform). Covered by unit tests, the demo browser suite and
 `e2e-fullstack/connections.spec.ts`.
 
+Review follow-up on the same branch: the assignment dialog binds a target to the connection and
+revision that listed it (switching clears it, late answers are ignored, `connection_revision` is
+sent); the page gains a Deployment status section (`platform.status`); connections show **Test
+required** (`validation_required`) until a test succeeds; secrets name their `allowed_hosts`.
+
 ## Remaining
 
 Nothing in the eight tickets. Open items are backend dependencies

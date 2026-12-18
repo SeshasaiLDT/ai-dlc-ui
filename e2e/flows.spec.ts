@@ -227,6 +227,59 @@ test('connections: a platform administrator adds, tests, assigns and rotates', a
   expect(external).toEqual([]);
 });
 
+test('connections: switching connection while assigning starts the choice again', async ({
+  page,
+}) => {
+  await signIn(page, 'Pat Platform', '/i/atlas-travel/admin/connections');
+  const status = page.getByRole('region', { name: 'Deployment status' });
+  await expect(status.getByText('Agents can call Jira, ServiceNow and Git tools.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add connection' }).click();
+  const add = page.getByRole('dialog', { name: 'Add connection' });
+  await add.getByLabel('Connection ID').fill('other-github');
+  await add.getByLabel('Display name').fill('Other GitHub');
+  await add.getByLabel('Organization or user').fill('other-org');
+  await add.getByRole('button', { name: 'Add connection' }).click();
+  await expect(page.getByText('Connection added.')).toBeVisible();
+  // A new connection is not used until a test succeeds, and says so.
+  const other = page
+    .locator('ul.connections > li')
+    .filter({ has: page.getByRole('heading', { name: 'Other GitHub' }) });
+  await expect(other.getByText('Test required')).toBeVisible();
+  await expect(status.locator('.status-counts')).toContainText('Need a test before use1');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Test Other GitHub' }).click();
+  await expect(page.getByText('Test passed. Other GitHub is healthy.')).toBeVisible();
+  await expect(other.getByText('Test required')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Change atlas-travel-api' }).click();
+  const assign = page.getByRole('dialog', { name: 'Change atlas-travel-api' });
+  const save = assign.getByRole('button', { name: 'Save assignment' });
+  await expect(assign.getByRole('radio', { name: 'example-org/atlas-travel-api' })).toBeChecked();
+  await assign.getByRole('radio', { name: 'example-org/itinerary-service' }).check();
+  await expect(save).toBeEnabled();
+
+  await assign.getByLabel('Connection').selectOption('other-github');
+  await expect(assign.getByRole('radio', { name: /other-org\// })).toHaveCount(4);
+  await expect(assign.getByRole('radio', { name: /example-org\// })).toHaveCount(0);
+  await expect(assign.getByRole('radio', { name: /-org\//, checked: true })).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  await expectAccessible(page);
+
+  // Going back does not restore the earlier choice either.
+  await assign.getByLabel('Connection').selectOption('acme-github');
+  await expect(assign.getByRole('radio', { name: /example-org\// })).toHaveCount(4);
+  await expect(assign.getByRole('radio', { name: /-org\//, checked: true })).toHaveCount(0);
+  await expect(save).toBeDisabled();
+
+  await assign.getByLabel('Connection').selectOption('other-github');
+  await assign.getByRole('radio', { name: 'other-org/shared-infra' }).check();
+  await save.click();
+  await expect(page.getByTestId('slot-git_repository-atlas-travel-api')).toContainText(
+    'Other GitHub · Read only · other-org/shared-infra',
+  );
+});
+
 test('connections: an initiative administrator tests and assigns only; others are refused', async ({
   page,
 }) => {

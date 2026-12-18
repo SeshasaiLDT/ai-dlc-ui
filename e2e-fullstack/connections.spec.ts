@@ -12,9 +12,12 @@ const GITHUB = { id: 'e2e-github', name: 'E2E GitHub' };
 const KNOWLEDGE = { id: 'e2e-knowledge', name: 'E2E knowledge' };
 const NO_SECRET = { id: 'e2e-no-secret', name: 'E2E no secret' };
 
-/** Stand-ins for credentials: the fake providers accept any value. */
+/**
+ * Stand-ins for credentials: the fake providers accept any value. A secret for an HTTP provider
+ * also names the exact host it may be sent to; a database secret carries its own host.
+ */
 const SECRETS: Record<string, object> = {
-  github: { token: 'not-a-real-token' },
+  github: { token: 'not-a-real-token', allowed_hosts: ['api.github.com'] },
   pgvector: {
     username: 'reader',
     password: 'not-a-real-password',
@@ -109,10 +112,17 @@ test('a platform administrator adds a GitHub connection, tests it and assigns a 
   await add.getByRole('button', { name: 'Add connection' }).click();
   await expect(page.getByText('Connection added.')).toBeVisible();
   await expect(card(page, GITHUB.name).getByText('Not tested')).toBeVisible();
+  // Nothing has been sent anywhere yet: the platform will not use it until a test succeeds.
+  await expect(card(page, GITHUB.name).getByText('Test required')).toBeVisible();
+  const deployment = page.getByRole('region', { name: 'Deployment status' });
+  await expect(deployment.locator('.status-list li').first()).toBeVisible();
+  await expect(deployment.locator('.status-counts')).toContainText('Need a test before use1');
 
   await page.getByRole('button', { name: `Test ${GITHUB.name}` }).click();
   await expect(page.getByText(`Test passed. ${GITHUB.name} is healthy.`)).toBeVisible();
   await expect(card(page, GITHUB.name).getByText('Healthy', { exact: true })).toBeVisible();
+  await expect(card(page, GITHUB.name).getByText('Test required')).toHaveCount(0);
+  await expect(deployment.locator('.status-counts')).toContainText('Need a test before use0');
 
   const assign = await openAssign(page, 'travel-api');
   await assign.getByLabel('Connection').selectOption(GITHUB.id);
@@ -336,7 +346,7 @@ test('an initiative administrator sees, tests and assigns, but cannot add or cha
   await expect(page.getByRole('heading', { name: GITHUB.name })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add connection' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^(Edit|Disable|Enable|Rotate) / })).toHaveCount(0);
-  await expect(page.getByText('Available to')).toHaveCount(0);
+  await expect(page.getByText('Available to', { exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: `Test ${GITHUB.name}` }).click();
   await expect(page.getByText(`Test passed. ${GITHUB.name} is healthy.`)).toBeVisible();
@@ -402,6 +412,100 @@ test('audit history shows what was done to a connection and to an assignment', a
   const row = slot(page, 'git_repository', 'travel-api');
   await row.getByText('Audit history for travel-api').click();
   await expect(row.getByText('connection.assigned').first()).toBeVisible();
+});
+
+test('switching connection in the assignment dialog never carries a target across', async ({
+  page,
+  request,
+}) => {
+  // Both connections exist and are healthy; travel-web is served by the first one.
+  const isTargets = (body: string | null, connectionId: string) => {
+    const envelope = JSON.parse(body ?? '{}') as {
+      operation?: string;
+      request?: { connection_id?: string };
+    };
+    return (
+      envelope.operation === 'connection.targets' &&
+      envelope.request?.connection_id === connectionId
+    );
+  };
+  // The first connection's provider is slow: its answer is held until the test lets it go.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let holding = 0;
+  await page.route('**/invocations', async (route) => {
+    if (isTargets(route.request().postData(), GITHUB.id) && holding++ === 0) await held;
+    await route.continue();
+  });
+
+  await signIn(page, 'pat', PAGE);
+  const assign = await openAssign(page, 'travel-web');
+  const targets = assign.getByRole('group', { name: 'Repository' });
+  const save = assign.getByRole('button', { name: 'Save assignment' });
+  await expect(assign.getByLabel('Connection')).toHaveValue(GITHUB.id);
+  await expect(assign.getByText(`Loading repositories from ${GITHUB.name}…`)).toBeVisible();
+  await expect(targets.getByRole('radio')).toHaveCount(0);
+  await expect(save).toBeDisabled();
+
+  // The administrator moves on before the first provider has answered.
+  await assign.getByLabel('Connection').selectOption(NO_SECRET.id);
+  await expect(targets.getByRole('radio').first()).toBeVisible();
+  const names = () => targets.locator('.choice-list label > span').allInnerTexts();
+  const offered = await names();
+  await expect(targets.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(save).toBeDisabled();
+
+  // The slow answer arrives now. It belongs to a connection that is no longer chosen.
+  const late = page.waitForResponse((response) =>
+    isTargets(response.request().postData(), GITHUB.id),
+  );
+  release();
+  expect((await late).status()).toBe(200);
+  await page.waitForTimeout(300);
+  expect(await names()).toEqual(offered);
+  await expect(targets.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(save).toBeDisabled();
+
+  await targets.getByRole('radio').first().check();
+  const sent = page.waitForRequest((item) =>
+    (item.postData() ?? '').includes('"connection.assign"'),
+  );
+  await save.click();
+  const body = JSON.parse((await sent).postData()!).request;
+  const listed = await platform(request, 'pat', 'connection.targets', {
+    connection_id: NO_SECRET.id,
+  });
+  // The target is sent with the connection that listed it, at the revision it was listed with.
+  expect(body.connection_id).toBe(NO_SECRET.id);
+  expect(body.connection_revision).toBe(listed.body.connection_revision);
+  expect(listed.body.connection_id).toBe(NO_SECRET.id);
+  await expect(page.getByText('Assignment saved.')).toBeVisible();
+  await expect(slot(page, 'git_repository', 'travel-web')).toContainText(NO_SECRET.name);
+
+  // Switching away from the saved connection drops the saved target as a choice.
+  const again = await openAssign(page, 'travel-web');
+  const againTargets = again.getByRole('group', { name: 'Repository' });
+  await expect(againTargets.getByRole('radio', { checked: true })).toHaveCount(1);
+  await again.getByLabel('Connection').selectOption(GITHUB.id);
+  await expect(againTargets.getByRole('radio').first()).toBeVisible();
+  await expect(againTargets.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(again.getByRole('button', { name: 'Save assignment' })).toBeDisabled();
+  await again.getByRole('button', { name: 'Cancel' }).click();
+
+  // The platform refuses a target listed with an older revision of the connection.
+  const current = (await assignments(request)).items.find(
+    (item: { logical_resource_id: string }) => item.logical_resource_id === 'travel-web',
+  );
+  const stale = await platform(request, 'pat', 'connection.assign', {
+    initiative_id: INITIATIVE,
+    connection_id: NO_SECRET.id,
+    logical_resource_id: 'travel-web',
+    access: 'read_only',
+    target: body.target,
+    connection_revision: listed.body.connection_revision + 1,
+    expected_revision: current.revision,
+  });
+  expect(stale).toMatchObject({ status: 409, body: { error: 'stale_connection' } });
 });
 
 test('models are listed by role, and only a platform administrator may register one', async ({
