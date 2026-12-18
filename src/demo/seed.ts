@@ -267,6 +267,45 @@ export function seedRevision(initiativeId: string, name: string): Revision {
           reviewer: 'independent_reviewer',
         },
       },
+      knowledge: {
+        sources: [
+          { id: 'product-docs', type: 'documentation', description: 'Product documentation' },
+          { id: 'incident-history', type: 'incident', description: 'Past incidents' },
+        ],
+      },
+      reasoning: {
+        escalation_enabled: true,
+        deep_reasoning_allowed: true,
+        always_deep: false,
+        max_escalations_per_task: 1,
+        context_size_threshold_tokens: 64000,
+        complexity_score_threshold: 0.7,
+        affected_components_threshold: 10,
+        repositories_threshold: 3,
+        dependency_relationships_threshold: 25,
+        failed_attempt_threshold: 2,
+        deep_reasoning_level: 3,
+        deep_capabilities: [],
+      },
+      review: {
+        enabled: true,
+        require_different_deployment: true,
+        require_different_model: false,
+        require_different_family: false,
+        require_different_provider: false,
+      },
+      inference_controls: {
+        budget: {
+          currency: 'USD',
+          period: 'monthly',
+          initiative_limit: '500.00',
+          role_limits: [{ role: 'deep_reasoning', amount: '200.00' }],
+          request_limit: null,
+          warning_threshold: 0.8,
+          on_exhausted: 'block',
+          revision: 1,
+        },
+      },
     },
   };
 }

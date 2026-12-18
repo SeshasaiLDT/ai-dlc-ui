@@ -9,6 +9,8 @@ export interface Persona {
   name: string;
   description: string;
   memberships: Record<string, DemoRole>;
+  /** May manage every connection and model deployment, in any initiative. */
+  platformAdmin?: boolean;
 }
 
 export const PERSONAS: Persona[] = [
@@ -23,6 +25,13 @@ export const PERSONAS: Persona[] = [
     name: 'Riley Admin',
     description: 'Initiative administrator and approver for Atlas Travel',
     memberships: { 'atlas-travel': 'initiative_admin' },
+  },
+  {
+    id: 'pat',
+    name: 'Pat Platform',
+    description: 'Platform administrator; also administers Atlas Travel',
+    memberships: { 'atlas-travel': 'initiative_admin' },
+    platformAdmin: true,
   },
   {
     id: 'vic',

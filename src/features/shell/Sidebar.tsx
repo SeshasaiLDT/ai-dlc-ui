@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
 import { Link, NavLink, useMatch, useNavigate } from 'react-router';
 import { usePlatform, useSession } from '../../app/PlatformContext';
-import { adminNav, everydayNav, initiativePath, type NavItem } from '../../app/nav';
+import { adminNavFor, everydayNav, initiativePath, type NavItem } from '../../app/nav';
 import type { Access } from '../../app/useAccess';
 import { useCurrentWorkspace } from '../../app/workspaceContext';
 import { groupByRecency } from '../chat/turns';
@@ -86,6 +86,9 @@ export function Sidebar({
     return groupByRecency(items);
   }, [sessions.data, search]);
   const shown = groups.reduce((total, group) => total + group.items.length, 0);
+
+  // Each entry is listed only on the server's say-so; the platform authorizes every request.
+  const administration = access ? adminNavFor(access) : [];
 
   const newChat = `${initiativePath(initiativeId, 'chat')}${activeId ? `?workspace=${encodeURIComponent(activeId)}` : ''}`;
 
@@ -210,7 +213,9 @@ export function Sidebar({
 
           <nav aria-label="Primary" className="app-nav">
             <NavGroup title="Work" items={everydayNav} base={base} />
-            {access.admin ? <NavGroup title="Administration" items={adminNav} base={base} /> : null}
+            {administration.length ? (
+              <NavGroup title="Administration" items={administration} base={base} />
+            ) : null}
           </nav>
         </>
       ) : (

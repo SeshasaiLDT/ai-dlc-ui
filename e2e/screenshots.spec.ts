@@ -58,6 +58,8 @@ const SHOTS: Shot[] = [
     path: '/i/atlas-travel/approvals?approval=approval-push',
   },
   { name: 'admin', persona: 'Riley Admin', path: '/i/atlas-travel/admin' },
+  { name: 'connections', persona: 'Pat Platform', path: '/i/atlas-travel/admin/connections' },
+  { name: 'models', persona: 'Pat Platform', path: '/i/atlas-travel/admin/models' },
 ];
 
 for (const shot of SHOTS) {

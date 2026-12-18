@@ -307,6 +307,368 @@ export interface Operations {
     request: InInitiative & Paged & { day?: string; target_type?: string; target_id?: string };
     response: Page<AuditEvent>;
   };
+  /** Connection and model changes are platform-scoped. Platform administrators only. */
+  'audit.platform': {
+    request: Paged &
+      ({ target_type: 'connection' | 'model_deployment'; target_id: string } | { day: string });
+    response: Page<AuditEvent>;
+  };
+  /**
+   * Creates an initiative and names its first administrator. Platform administrators only.
+   * `dry_run`, or a profile with errors, answers `created: false` with the findings.
+   */
+  'initiative.onboard': {
+    request: {
+      initiative_id: string;
+      profile: Record<string, unknown>;
+      administrator_id: string;
+      dry_run?: boolean;
+    };
+    response: OnboardingResult;
+  };
+  'platform.access': { request: Record<string, never>; response: { platform_admin: boolean } };
+  /** What this deployment can do and how its connections are doing. Either administrator. */
+  'platform.status': { request: MaybeInitiative; response: PlatformStatus };
+  'connection.catalog': { request: MaybeInitiative; response: { providers: ProviderSpec[] } };
+  'connection.list': { request: MaybeInitiative; response: { items: ConnectionView[] } };
+  'connection.get': {
+    request: MaybeInitiative & { connection_id: string };
+    response: ConnectionView;
+  };
+  'connection.create': {
+    request: {
+      connection_id: string;
+      provider_id: string;
+      display_name: string;
+      settings: Record<string, string>;
+      secret_ref: string;
+      access: AccessMode;
+      initiatives: string[];
+    };
+    response: ConnectionView;
+  };
+  'connection.update': {
+    request: {
+      connection_id: string;
+      display_name: string;
+      settings: Record<string, string>;
+      access: AccessMode;
+      initiatives: string[];
+      expected_revision: number;
+    };
+    response: ConnectionView;
+  };
+  'connection.set_status': {
+    request: { connection_id: string; enabled: boolean; expected_revision: number };
+    response: ConnectionView;
+  };
+  /**
+   * A failed test is a normal answer: `health: "unhealthy"` with `last_error`. 503
+   * `validation_unavailable` when the deployment cannot test; 409 `stale_connection` when the
+   * connection changed while it was being tested (the result is discarded).
+   */
+  'connection.test': {
+    request: MaybeInitiative & { connection_id: string };
+    response: ConnectionView;
+  };
+  'connection.rotate': { request: { connection_id: string }; response: ConnectionView };
+  'connection.targets': {
+    request: MaybeInitiative & { connection_id: string; query?: string };
+    /** Names the connection, and its revision, that these targets were read with. */
+    response: { items: ConnectionTarget[]; connection_id: string; connection_revision: number };
+  };
+  'connection.assignments': { request: InInitiative; response: AssignmentList };
+  'connection.assign': {
+    request: InInitiative & {
+      connection_id: string;
+      logical_resource_id: string;
+      access: AccessMode;
+      target: AssignmentTarget;
+      /**
+       * The connection revision the target was listed with. 409 `stale_connection` when the
+       * connection has changed since.
+       */
+      connection_revision?: number;
+      /** `null` creates; a number changes (or re-activates) the existing assignment. */
+      expected_revision: number | null;
+    };
+    response: AssignmentView;
+  };
+  'connection.unassign': {
+    request: InInitiative & {
+      resource_type: ResourceType;
+      logical_resource_id: string;
+      expected_revision: number;
+    };
+    response: AssignmentView;
+  };
+  'model.list': {
+    request: MaybeInitiative;
+    response: { items: ModelView[]; options: ModelOptions };
+  };
+  'model.available': {
+    request: Record<string, never>;
+    response: { available: boolean; items: AvailableModel[] };
+  };
+  /** Registered disabled. */
+  'model.register': { request: { spec: ModelDeploymentSpec }; response: ModelView };
+  'model.update': {
+    request: { spec: ModelDeploymentSpec; expected_revision: number };
+    response: ModelView;
+  };
+  'model.set_enabled': {
+    request: { deployment_id: string; enabled: boolean; expected_revision: number };
+    response: ModelView;
+  };
+}
+
+export interface OnboardingResult {
+  initiative_id: string;
+  valid: boolean;
+  findings: {
+    severity: 'error' | 'warning' | 'info';
+    code: string;
+    path: string | null;
+    message: string;
+    validator?: string | null;
+  }[];
+  created: boolean;
+  revision?: number | null;
+  administrator_id?: string | null;
+  audit_recorded?: boolean | null;
+}
+
+/** Without `initiative_id` the platform requires a platform administrator. */
+type MaybeInitiative = { initiative_id?: string };
+
+export type AccessMode = 'read_only' | 'read_write';
+export type ResourceType = 'git_repository' | 'jira' | 'servicenow' | 'knowledge';
+export type ProviderKind =
+  'source_control' | 'work_tracking' | 'service_management' | 'knowledge' | 'test_management';
+
+/** One non-secret setting a provider needs, as the catalog describes it. */
+export interface SettingSpec {
+  name: string;
+  label: string;
+  /** `url` is entered as a URL; anything else as text. */
+  kind: string;
+  required: boolean;
+  default?: string | null;
+  help?: string | null;
+}
+
+export interface ProviderSpec {
+  provider_id: string;
+  label: string;
+  kind: ProviderKind;
+  resource_type: ResourceType;
+  target_kind: 'repository' | 'project' | 'scope' | 'table';
+  access_modes: AccessMode[];
+  settings: SettingSpec[];
+  /** Alternatives: the secret's JSON must hold every field of one of these lists. */
+  secret_fields: string[][];
+  credential_help: string;
+  /** Name of the secret in AWS Secrets Manager, with `{connection_id}` to fill in. */
+  secret_ref_template: string;
+  testable: boolean;
+}
+
+/** Why the last validation failed. Never provider text. */
+export type ValidationCode =
+  | 'secret_not_found'
+  | 'secret_access_denied'
+  | 'secret_malformed'
+  | 'secret_unavailable'
+  | 'secret_missing_fields'
+  | 'secret_endpoint_unbound'
+  | 'endpoint_not_approved'
+  | 'secret_initiatives_not_allowed'
+  | 'credential_rejected'
+  | 'permission_denied'
+  | 'endpoint_not_found'
+  | 'endpoint_unreachable'
+  | 'endpoint_timeout'
+  | 'unexpected_response'
+  | 'rate_limited'
+  | 'probe_not_available';
+
+export interface ConnectionView {
+  connection_id: string;
+  provider_id: string;
+  provider_label: string;
+  kind: ProviderKind;
+  /** Absent for a provider nothing can be bound to. */
+  resource_type: ResourceType | null;
+  display_name: string;
+  settings: Record<string, string>;
+  /** A name in AWS Secrets Manager. The platform never returns a secret value. */
+  secret_ref: string;
+  access: AccessMode;
+  /** For an initiative administrator: at most their own initiative. */
+  initiatives: string[];
+  status: 'enabled' | 'disabled';
+  health: 'unknown' | 'healthy' | 'unhealthy';
+  /**
+   * The endpoint is new or was changed: the platform does not use the connection until a test
+   * succeeds.
+   */
+  validation_required: boolean;
+  last_validated_at: string | null;
+  last_error: ValidationCode | null;
+  secret_version: string | null;
+  secret_rotated_at: string | null;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+  /** On changes only: false when it was saved but the audit record could not be written. */
+  audit_recorded?: boolean | null;
+}
+
+export type CapabilityId =
+  | 'connection_validation'
+  | 'knowledge_validation'
+  | 'enterprise_gateway'
+  | 'workspace_git'
+  | 'durable_approvals'
+  | 'model_inventory';
+
+export interface PlatformStatus {
+  configuration_store: 'seed' | 'dynamodb';
+  capabilities: { id: CapabilityId; available: boolean; detail_code: string | null }[];
+  gateway_targets: { name: string; configured: boolean }[];
+  connections: {
+    total: number;
+    enabled: number;
+    disabled: number;
+    healthy: number;
+    unhealthy: number;
+    unknown: number;
+    validation_required: number;
+  };
+}
+
+export interface ConnectionTarget {
+  id: string;
+  name: string;
+  attributes: Record<string, string>;
+  writable: boolean | null;
+}
+
+export type KnowledgeIsolation =
+  'dedicated_instance' | 'separate_location' | 'filtered_shared_location';
+
+export interface RepositoryTarget {
+  owner: string;
+  repository: string;
+}
+export interface KnowledgeTarget {
+  table: string;
+  namespace: string | null;
+  isolation: KnowledgeIsolation;
+}
+/** Jira and ServiceNow take `{}`: their scope comes from the initiative's configuration. */
+export type AssignmentTarget = RepositoryTarget | KnowledgeTarget | Record<string, never>;
+
+export interface AssignmentSlot {
+  resource_type: ResourceType;
+  logical_resource_id: string;
+  label: string;
+  /** The initiative's write policy for that system. Always false for knowledge. */
+  write_allowed: boolean;
+}
+
+export interface AssignmentView {
+  initiative_id: string;
+  resource_type: ResourceType;
+  logical_resource_id: string;
+  connection_id: string;
+  provider_id: string | null;
+  access: AccessMode;
+  status: 'active' | 'disabled';
+  target: Partial<RepositoryTarget & KnowledgeTarget>;
+  revision: number;
+  updated_at: string;
+  audit_recorded?: boolean | null;
+}
+
+export interface RetrievalOptions {
+  mode: 'semantic' | 'hybrid';
+  reranking: boolean;
+  embedding_profile: string;
+  embedding_dimensions: number;
+  candidates_per_leg: number;
+  rerank_candidates: number;
+}
+
+export interface AssignmentList {
+  items: AssignmentView[];
+  slots: AssignmentSlot[];
+  retrieval: RetrievalOptions | null;
+}
+
+export type ModelRole =
+  'routing' | 'standard_reasoning' | 'deep_reasoning' | 'independent_reviewer';
+
+export interface ModelDeploymentSpec {
+  deployment_id: string;
+  provider_id: string;
+  model_identifier: string;
+  inference_profile_id: string | null;
+  model_family: string | null;
+  region: string;
+  deployment_type: string;
+  capabilities: {
+    structured_output: boolean;
+    tool_calling: boolean;
+    /** 0 none, 1 basic, 2 moderate, 3 extended. */
+    reasoning: number;
+    input_modalities: string[];
+    response_capabilities: string[];
+  };
+  context: {
+    max_context_tokens: number;
+    max_output_tokens: number;
+    reserved_tool_schema_tokens: number;
+    reserved_protocol_tokens: number;
+  };
+  latency: { typical_latency_ms: number | null; performance_class: string };
+  pricing: {
+    input_cost_per_million_tokens: string | null;
+    output_cost_per_million_tokens: string | null;
+    currency: string;
+    effective_date: string | null;
+    cache_read_cost_per_million_tokens: string | null;
+    cache_write_cost_per_million_tokens: string | null;
+  };
+  governance: { supported_classifications: string[]; eligible_roles: ModelRole[] };
+}
+
+export interface ModelView {
+  spec: ModelDeploymentSpec;
+  enabled: boolean;
+  availability: 'unknown' | 'available' | 'degraded' | 'unavailable';
+  revision: number;
+  updated_at: string;
+  audit_recorded?: boolean | null;
+}
+
+export interface ModelOptions {
+  deployment_types: string[];
+  classifications: string[];
+  roles: string[];
+  input_modalities: string[];
+  response_capabilities: string[];
+  performance_classes: string[];
+}
+
+export interface AvailableModel {
+  model_identifier: string;
+  name: string;
+  provider: string;
+  kind: 'foundation_model' | 'inference_profile';
+  region: string;
+  input_modalities: string[];
+  active: boolean;
 }
 
 export interface AccessView {
@@ -321,6 +683,9 @@ export interface AccessView {
   can_decide_approvals: boolean;
   can_manage_configuration: boolean;
   can_manage_memberships: boolean;
+  /** Absent from a platform that predates connections. */
+  can_manage_connections?: boolean;
+  platform_admin?: boolean;
 }
 
 export type OperationName = keyof Operations;

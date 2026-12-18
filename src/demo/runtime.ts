@@ -5,9 +5,11 @@ import type { Transport } from '../platform/client';
 import type { Runtime } from '../runtime';
 import { emptyForm, stepFor } from '../features/chat/actions';
 import { INITIATIVES, PERSONAS } from './data';
-import { demoAdmin } from './admin';
+import { demoAdmin, onboardOperations } from './admin';
 import { demoApprovals, signOffOperations } from './approvals';
 import { artifactOperations } from './artifacts';
+import { connectionOperations } from './connections';
+import { modelOperations } from './models';
 import { workspaceOperations } from './operations';
 import { taskOperations } from './tasks';
 import { DEMO_EXPIRED_KEY, grantFor, load, personaFor, save } from './store';
@@ -47,10 +49,20 @@ const operations = {
   ...signOffOperations,
 };
 
+/** Not scoped to one initiative: each decides who may call it, as the platform does. */
+const platformOperations = { ...connectionOperations, ...modelOperations, ...onboardOperations };
+
 export const demoTransport: Transport = {
   async send({ operation, request }, token) {
     try {
       const persona = personaFor(token);
+      const platformHandler = platformOperations[operation];
+      if (platformHandler) {
+        const state = load();
+        const body = platformHandler({ state, persona }, request);
+        save(state);
+        return { status: 200, body: JSON.parse(JSON.stringify(body)) };
+      }
       const initiativeId = (request as { initiative_id: string }).initiative_id;
       const grant = grantFor(persona, initiativeId);
       const handler = operations[operation];
@@ -141,7 +153,12 @@ export function createDemoRuntime(): Runtime {
       initiatives: {
         async list(token) {
           const persona = personaFor(token);
-          return INITIATIVES.filter((item) => persona.memberships[item.initiative_id]);
+          return [
+            ...INITIATIVES.filter((item) => persona.memberships[item.initiative_id]),
+            ...load()
+              .onboarded.filter((item) => item.administrator_id === persona.id)
+              .map(({ initiative_id, name }) => ({ initiative_id, name, description: '' })),
+          ];
         },
       },
     },

@@ -15,6 +15,8 @@ import { seedRevision } from './seed';
 import { PlatformError } from '../platform/errors';
 import { GRANTS, PERSONAS, type Persona } from './data';
 import { seedApproval, seedTasks } from './seed';
+import { seedConnections, type ConnectionState } from './connections';
+import { seedModels, type StoredModel } from './models';
 
 export interface StoredArtifact {
   record: ArtifactRecord;
@@ -24,7 +26,8 @@ export interface StoredArtifact {
 
 export type StoredApproval = Omit<ToolApproval, 'can_decide'> & { initiative_id: string };
 
-export interface DemoState {
+export interface DemoState extends ConnectionState {
+  models: StoredModel[];
   revisions: Record<string, Revision[]>;
   approvals: StoredApproval[];
   artifacts: StoredArtifact[];
@@ -63,6 +66,8 @@ function seedWorkspace(initiativeId: string, id: string, name: string, owner: st
 
 function initial(): DemoState {
   const state: DemoState = {
+    ...seedConnections(),
+    models: seedModels(),
     sequence: 1,
     audit: [],
     artifacts: [],
@@ -87,7 +92,10 @@ function initial(): DemoState {
 
 export function load(): DemoState {
   const saved = sessionStorage.getItem(DEMO_STATE_KEY);
-  return saved ? (JSON.parse(saved) as DemoState) : initial();
+  if (!saved) return initial();
+  const state = JSON.parse(saved) as DemoState;
+  // A tab opened before connections existed keeps its data and gains the new fixtures.
+  return state.onboarded ? state : { ...state, ...seedConnections(), models: seedModels() };
 }
 
 export function save(state: DemoState): void {
@@ -108,7 +116,14 @@ export function personaFor(token: string): Persona {
 }
 
 export function grantFor(persona: Persona, initiativeId: unknown) {
-  const role = persona.memberships[String(initiativeId)];
+  const id = String(initiativeId);
+  const role =
+    persona.memberships[id] ??
+    (load().onboarded.some(
+      (item) => item.initiative_id === id && item.administrator_id === persona.id,
+    )
+      ? ('initiative_admin' as const)
+      : undefined);
   return role ? { role, ...GRANTS[role] } : fail(403, 'authorization_failed');
 }
 
