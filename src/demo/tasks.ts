@@ -77,6 +77,15 @@ export const taskOperations: Record<string, Handler> = {
     context.state.sessions.push(session);
     return session;
   },
+  'session.list': (context, request) => {
+    visibleWorkspace(context, request.workspace_id);
+    return {
+      items: context.state.sessions
+        .filter((item) => item.workspace_id === request.workspace_id)
+        .sort((a, b) => b.started_at.localeCompare(a.started_at)),
+      next_cursor: null,
+    };
+  },
   'session.append_event': (context, request) => {
     visibleWorkspace(context, request.workspace_id, true);
     const event = {

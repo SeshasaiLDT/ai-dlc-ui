@@ -22,6 +22,15 @@ export const demoApprovals: NonNullable<Extensions['approvals']> = {
       .filter((item) => item.initiative_id === initiative_id)
       .map((item) => present(persona, item));
   },
+  async get(token, { initiative_id, approval_id }) {
+    const persona = personaFor(token);
+    grantFor(persona, initiative_id);
+    const item =
+      load().approvals.find(
+        (entry) => entry.approval_id === approval_id && entry.initiative_id === initiative_id,
+      ) ?? fail(404, 'approval_not_found');
+    return present(persona, item);
+  },
   async decide(token, { initiative_id, approval_id, decision, expected_version }) {
     const persona = personaFor(token);
     grantFor(persona, initiative_id);

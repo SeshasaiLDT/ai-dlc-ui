@@ -11,7 +11,11 @@ import { renderApp } from '../../test/render';
 import { emptyForm, problems, stepFor } from './actions';
 import { subscribe } from './submission';
 
-const ASK = '/i/atlas-travel/ask?workspace=ws-release';
+const CHAT = '/i/atlas-travel/chat?workspace=ws-release';
+const CONVERSATION = /\/chat\/ws-release\/session-/;
+const advanced = () => userEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+const message = async (text: string) =>
+  userEvent.type(await screen.findByLabelText('Message AI-DLC'), text);
 
 function recording(
   intercept?: (
@@ -70,11 +74,12 @@ describe('explicit action routing', () => {
 
   it('submits the chosen action once and opens the task', async () => {
     const { runtime, sent, count } = recording();
-    const { router } = renderApp(ASK, { runtime });
-    await userEvent.click(await screen.findByLabelText(CAPABILITY_LABELS.code_analysis));
-    await userEvent.type(screen.getByLabelText('What do you want done?'), 'Map sharing code');
-    await userEvent.dblClick(screen.getByRole('button', { name: 'Submit' }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/tasks\/task-/));
+    const { router } = renderApp(CHAT, { runtime });
+    await message('Map sharing code');
+    await advanced();
+    await userEvent.click(screen.getByLabelText(CAPABILITY_LABELS.code_analysis));
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(CONVERSATION));
     expect(count('task.create')).toBe(1);
     const plan = sent.find((item) => item.operation === 'task.submit_plan')!;
     expect((plan.request as { steps: PlanStep[] }).steps.map((step) => step.capability)).toEqual([
@@ -84,10 +89,11 @@ describe('explicit action routing', () => {
 
   it('ignores a submit that arrives as the first one finishes, before navigation', async () => {
     const { runtime, count } = recording();
-    const { router } = renderApp(ASK, { runtime });
-    await userEvent.click(await screen.findByLabelText(CAPABILITY_LABELS.code_analysis));
-    await userEvent.type(screen.getByLabelText('What do you want done?'), 'Map sharing code');
-    const button = screen.getByRole('button', { name: 'Submit' });
+    const { router } = renderApp(CHAT, { runtime });
+    await message('Map sharing code');
+    await advanced();
+    await userEvent.click(screen.getByLabelText(CAPABILITY_LABELS.code_analysis));
+    const button = screen.getByRole('button', { name: 'Send' });
     const form = button.closest('form')!;
     let late = 0;
     const unsubscribe = subscribe(() => {
@@ -96,28 +102,61 @@ describe('explicit action routing', () => {
       queueMicrotask(() => fireEvent.submit(form));
     });
     await userEvent.click(button);
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/tasks\/task-/));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(CONVERSATION));
     unsubscribe();
     expect(late).toBeGreaterThan(0);
     expect(count('task.create')).toBe(1);
   });
 
-  it('shows the workflow the routing service selected for Auto', async () => {
-    const { runtime } = recording();
-    renderApp(ASK, { runtime });
-    await userEvent.type(await screen.findByLabelText('What do you want done?'), 'Sort it out');
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(await screen.findByTestId('selected-route')).toHaveTextContent(
-      'demo-investigate-then-assess (Investigate → Analyze Impact)',
+  it('submits the steps the routing service selected for Auto, and shows them as progress', async () => {
+    const { runtime, sent } = recording();
+    renderApp(CHAT, { runtime });
+    await message('Sort it out');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    const progress = await screen.findByRole('list', { name: 'Progress' });
+    expect(progress).toHaveTextContent('Investigate');
+    expect(progress).toHaveTextContent('Analyze Impact');
+    const plan = sent.find((item) => item.operation === 'task.submit_plan')!;
+    expect((plan.request as { steps: PlanStep[] }).steps.map((step) => step.capability)).toEqual([
+      'investigation',
+      'change_impact',
+    ]);
+    // The first message of the conversation is what the platform recorded.
+    expect(await screen.findByLabelText('You')).toHaveTextContent('Sort it out');
+  });
+
+  it('keeps a follow-up in the conversation it was typed in', async () => {
+    const { runtime, sent } = recording();
+    const { router } = renderApp(CHAT, { runtime });
+    await message('Why does sharing skip consent');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(CONVERSATION));
+    const path = router.state.location.pathname;
+    await userEvent.type(
+      await screen.findByLabelText('Message AI-DLC'),
+      'And what would a rollback change',
     );
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(screen.getAllByLabelText('You')).toHaveLength(2));
+    expect(router.state.location.pathname).toBe(path);
+    const created = sent.filter((item) => item.operation === 'task.create');
+    expect(created).toHaveLength(2);
+    expect(
+      new Set(created.map((item) => (item.request as { session_id: string }).session_id)).size,
+    ).toBe(1);
+    expect(sent.filter((item) => item.operation === 'session.start')).toHaveLength(1);
   });
 
   it('offers no Auto mode when the platform has no routing operation', async () => {
     const { runtime } = recording();
-    renderApp(ASK, { runtime: { ...runtime, ext: {} } });
+    renderApp(CHAT, { runtime: { ...runtime, ext: {} } });
     expect(await screen.findByLabelText('Auto')).toBeDisabled();
     expect(screen.getByTestId('auto-unavailable')).toBeInTheDocument();
     expect(screen.getByLabelText('Investigate')).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Advanced' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 });
 
@@ -130,14 +169,14 @@ describe('slow and uncertain submissions', () => {
       if (envelope.operation === 'task.create') await held;
       return response;
     });
-    const { router } = renderApp(ASK, { runtime });
-    await userEvent.type(await screen.findByLabelText('What do you want done?'), 'Slow one');
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(await screen.findByRole('button', { name: 'Submitting…' })).toBeDisabled();
+    const { router } = renderApp(CHAT, { runtime });
+    await message('Slow one');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('button', { name: 'Sending…' })).toBeDisabled();
 
     await router.navigate('/i/atlas-travel/approvals');
-    await router.navigate(ASK);
-    expect(await screen.findByRole('button', { name: 'Submitting…' })).toBeDisabled();
+    await router.navigate(CHAT);
+    expect(await screen.findByRole('button', { name: 'Sending…' })).toBeDisabled();
     release();
     await waitFor(() => expect(count('task.start')).toBe(1));
     expect(count('task.create')).toBe(1);
@@ -149,9 +188,9 @@ describe('slow and uncertain submissions', () => {
         ? Promise.reject(new PlatformError(0, 'network'))
         : next(),
     );
-    renderApp(ASK, { runtime });
-    await userEvent.type(await screen.findByLabelText('What do you want done?'), 'Lost reply');
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    renderApp(CHAT, { runtime });
+    await message('Lost reply');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('may or may not have been created');
     expect(count('task.create')).toBe(1);
   });
@@ -163,11 +202,11 @@ describe('slow and uncertain submissions', () => {
         ? Promise.resolve({ status: 503, body: { error: 'execution_storage_failed' } })
         : next(),
     );
-    const { router } = renderApp(ASK, { runtime });
-    await userEvent.type(await screen.findByLabelText('What do you want done?'), 'Flaky start');
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    const { router } = renderApp(CHAT, { runtime });
+    await message('Flaky start');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Continue this task' }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/tasks\/task-/));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(CONVERSATION));
     expect(count('task.create')).toBe(1);
     expect(count('task.start')).toBe(2);
   });

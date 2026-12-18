@@ -34,7 +34,9 @@ describe('initiative selection', () => {
     await userEvent.clear(input);
     await userEvent.type(input, 'atlas-travel');
     await userEvent.click(screen.getByRole('button', { name: 'Open initiative' }));
-    expect(await screen.findByRole('heading', { name: 'Workspaces' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'What should we work on?' }),
+    ).toBeInTheDocument();
   });
 });
 

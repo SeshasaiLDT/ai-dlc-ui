@@ -73,7 +73,8 @@ test('reflows at 320 CSS pixels', async ({ page }) => {
   await signIn(page, 'Riley Admin', '/i/atlas-travel/workspaces');
   for (const path of [
     'workspaces',
-    'ask',
+    'chat',
+    'chat/ws-release/sess-consent',
     'tasks',
     'approvals?approval=approval-push',
     'workspaces/ws-release/tasks/task-partial',

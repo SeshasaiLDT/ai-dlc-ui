@@ -6,7 +6,7 @@ import type { DurableStep, StepState } from '../../platform/types';
 import { OutputView } from './OutputView';
 import type { Tone } from './status';
 
-const STEP: Record<StepState, [string, Tone]> = {
+export const STEP: Record<StepState, [string, Tone]> = {
   queued: ['Queued', 'neutral'],
   active: ['Running', 'busy'],
   succeeded: ['Succeeded', 'good'],

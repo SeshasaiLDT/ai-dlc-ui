@@ -3,7 +3,7 @@
  * screens use. The server's answers are authoritative: nothing here decides who may do what, and
  * a failure is raised as the platform's own error rather than replaced by a substitute.
  */
-import { stepFor, emptyForm } from '../features/ask/actions';
+import { stepFor, emptyForm } from '../features/chat/actions';
 import { CAPABILITIES, type Capability } from '../app/capabilities';
 import type { Transport } from './client';
 import { PlatformError } from './errors';
@@ -103,21 +103,55 @@ export function createHttpExtensions(transport: Transport): Extensions {
     },
 
     routing: {
-      async plan(token, { initiative_id, objective }) {
+      async resolve(token, { initiative_id, content, known_inputs }) {
         const routed = await call<RouteDto>(token, 'route.resolve', {
           initiative_id,
-          content: objective,
+          content,
+          ...(known_inputs && Object.keys(known_inputs).length ? { known_inputs } : {}),
         });
         const capability = routed.capability as Capability | null;
-        if (routed.outcome !== 'routed' || !capability || !CAPABILITIES.includes(capability)) {
-          // Not a platform failure: the router could not choose. The user can pick an action.
-          throw new PlatformError(409, `routing_${routed.outcome}`);
+        if (routed.outcome === 'routed') {
+          if (!capability || !CAPABILITIES.includes(capability)) {
+            // A capability this console does not know cannot be planned here.
+            return {
+              outcome: 'unavailable',
+              reason: routed.reason,
+              capability: routed.capability,
+              workflow: routed.workflow_id,
+              missing_inputs: [],
+            };
+          }
+          const form = { ...emptyForm, objective: routed.invocation_input?.objective ?? content };
+          const step = stepFor(capability, form);
+          // The server named the inputs to submit; use exactly those.
+          step.invocation.input = { ...routed.invocation_input };
+          return { outcome: 'routed', workflow: routed.workflow_id, capability, steps: [step] };
         }
-        const form = { ...emptyForm, objective: routed.invocation_input?.objective ?? objective };
-        const step = stepFor(capability, form);
-        // The server named the inputs to submit; use exactly those.
-        step.invocation.input = { ...routed.invocation_input };
-        return { workflow: routed.workflow_id, steps: [step] };
+        // Not a platform failure: the router could not produce a plan. Say why, change nothing.
+        return {
+          outcome: routed.outcome,
+          reason: routed.reason,
+          capability: routed.capability,
+          workflow: routed.workflow_id,
+          missing_inputs: [...(routed.missing_inputs ?? [])],
+        };
+      },
+    },
+
+    options: {
+      async get(token, request) {
+        const dto = await call<{
+          repositories: { id: string; name: string; access: string }[];
+          jira_projects: string[];
+          workflows: string[];
+          capabilities: string[];
+        }>(token, 'initiative.options', request);
+        return {
+          repositories: dto.repositories ?? [],
+          jira_projects: dto.jira_projects ?? [],
+          workflows: dto.workflows ?? [],
+          capabilities: dto.capabilities ?? [],
+        };
       },
     },
 

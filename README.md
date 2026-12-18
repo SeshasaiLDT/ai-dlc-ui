@@ -98,7 +98,8 @@ npm run test:e2e                  # offline browser tests, desktop and mobile
 
 `npm run test:e2e` uses demo fixtures, except `e2e/oidc.spec.ts`, which runs the platform-mode
 sign-in against responses supplied by the test. `SCREENSHOTS=1 npx playwright test screenshots`
-refreshes `docs/screenshots/`.
+refreshes `docs/screenshots/`. The suite also checks light and dark themes (axe) and the
+conversation, approval and clarification screens at 320 CSS pixels.
 
 ### Full-stack suite (real UI, real platform, hosted agents)
 
