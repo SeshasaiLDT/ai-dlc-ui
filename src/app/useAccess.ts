@@ -8,6 +8,10 @@ export interface Access {
   approver: boolean;
   /** The server says this caller may manage memberships. */
   members: boolean;
+  /** Capability IDs the server granted this caller in this initiative. */
+  capabilities: string[];
+  /** The server says this caller may create workspaces. */
+  canCreateWorkspace: boolean;
 }
 
 /**
@@ -25,6 +29,8 @@ export function useAccess(initiativeId: string) {
         admin: view.can_manage_configuration,
         approver: view.can_decide_approvals,
         members: view.can_manage_memberships,
+        capabilities: view.capabilities,
+        canCreateWorkspace: view.can_create_workspace,
       };
     },
     staleTime: 60_000,

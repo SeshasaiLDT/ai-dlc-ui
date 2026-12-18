@@ -44,7 +44,7 @@ async function newWorkspace(page: Page, name: string) {
   return new URL(page.url()).pathname.split('/').at(-1)!;
 }
 
-const shared: { workspaceId: string; taskId: string } = { workspaceId: '', taskId: '' };
+const shared = { workspaceId: '', taskId: '', conversation: '' };
 
 test('a developer sees only their initiatives, creates a workspace and runs a guided action', async ({
   page,
@@ -55,38 +55,49 @@ test('a developer sees only their initiatives, creates a workspace and runs a gu
   await expect(page.getByText('Listing your initiatives')).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Travel Platform' }).click();
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Workspaces' })
+    .click();
   shared.workspaceId = await newWorkspace(page, 'Booking confirmations');
 
-  await page.getByRole('link', { name: 'Ask AI-DLC' }).first().click();
+  await page.getByRole('link', { name: 'New chat' }).click();
+  await page.getByLabel('Message AI-DLC').fill('Why is booking confirmation slow?');
+  await page.getByRole('button', { name: 'Advanced' }).click();
   await page.getByLabel('Investigate', { exact: true }).check();
-  await page.getByLabel('What do you want done?').fill('Why is booking confirmation slow?');
-  await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page).toHaveURL(/\/tasks\//);
-  shared.taskId = new URL(page.url()).pathname.split('/').at(-1)!;
-  await expect(page.locator('p > .badge', { hasText: 'Completed' })).toBeVisible({
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page).toHaveURL(/\/chat\/[^/]+\/[^/]+$/);
+  await expect(page.locator('.turn-status .badge', { hasText: 'Completed' })).toBeVisible({
     timeout: 30_000,
   });
+  shared.conversation = new URL(page.url()).pathname;
+  shared.taskId = (await page.getByRole('link', { name: 'Open task page' }).getAttribute('href'))!
+    .split('/')
+    .at(-1)!;
   // The hosted agent's own finding, rendered from the persisted result.
   await expect(page.getByText('Confirmations wait on the email provider.').first()).toBeVisible();
 });
 
-test('Auto shows the selected capability and the task survives a reload', async ({ page }) => {
+test('Auto routes the request, and the conversation survives a reload', async ({ page }) => {
   await signIn(page, 'dana', `/i/${INITIATIVE}/workspaces/${shared.workspaceId}`);
-  await page.getByRole('link', { name: 'Ask AI-DLC' }).first().click();
+  await page.getByRole('link', { name: 'New chat' }).click();
+  await page.getByRole('button', { name: 'Advanced' }).click();
   await expect(page.getByLabel('Auto', { exact: true })).toBeChecked();
-  await page.getByLabel('What do you want done?').fill('Why do confirmations arrive late?');
-  await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page).toHaveURL(/\/tasks\//);
-  await expect(page.getByTestId('selected-route')).toContainText('Investigate');
-  await expect(page.locator('p > .badge', { hasText: 'Completed' })).toBeVisible({
+  await page.getByLabel('Message AI-DLC').fill('Why do confirmations arrive late?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page).toHaveURL(/\/chat\/[^/]+\/[^/]+$/);
+  // The platform's router chose the capability; the progress shows what it planned.
+  await expect(page.getByRole('list', { name: 'Progress' })).toContainText('Investigate');
+  await expect(page.locator('.turn-status .badge', { hasText: 'Completed' })).toBeVisible({
     timeout: 30_000,
   });
   await page.reload();
-  await expect(page.locator('p > .badge', { hasText: 'Completed' })).toBeVisible();
+  await expect(page.getByLabel('You')).toHaveText('Why do confirmations arrive late?');
+  await expect(page.locator('.turn-status .badge', { hasText: 'Completed' })).toBeVisible();
   await expect(page.getByText('Confirmations wait on the email provider.').first()).toBeVisible();
   // The output is attributed to the hosted agent that produced it.
-  await page.locator('ol.steps').getByText('Technical details').first().click();
-  await expect(page.locator('ol.steps code', { hasText: 'investigation-agent' })).toBeVisible();
+  await page.getByText('Agent activity').click();
+  await expect(page.locator('ul.activity').getByText(/investigation-agent/)).toBeVisible();
 });
 
 test('a multi-step plan is persisted, runs both hosted agents and shows each step', async ({
@@ -208,6 +219,45 @@ test('a reviewer decides a real pending approval; the developer and a viewer can
   expect(again.status).toBe(409);
 });
 
+test('an approval is decided inline in the conversation that produced it', async ({
+  browser,
+  request,
+}) => {
+  // A second request in the same conversation, which is the one that needs a human decision.
+  const sessionId = shared.conversation.split('/').at(-1)!;
+  const created = await platform(request, 'dana', 'task.create', {
+    initiative_id: INITIATIVE,
+    workspace_id: shared.workspaceId,
+    title: 'Retry confirmation emails',
+    session_id: sessionId,
+  });
+  expect(created.status).toBe(200);
+  const { approval_id } = await control(request, 'seed-approval', {
+    workspace_id: shared.workspaceId,
+    task_id: created.body.task_id,
+  });
+  // The requester sees the request in their conversation but cannot decide it.
+  const developer = await (await browser.newContext()).newPage();
+  await signIn(developer, 'dana', shared.conversation);
+  const own = developer.getByRole('region', { name: /Approval request/ }).last();
+  await expect(own.getByText('feature/confirmation-retry')).toBeVisible();
+  await expect(own.getByText(/You cannot decide this request/)).toBeVisible();
+  await expect(own.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+
+  const reviewer = await (await browser.newContext()).newPage();
+  await signIn(reviewer, 'casey', shared.conversation);
+  const card = reviewer.getByRole('region', { name: /Approval request/ }).last();
+  await expect(card.getByText('feature/confirmation-retry')).toBeVisible();
+  await card.getByRole('button', { name: 'Approve' }).click();
+  await reviewer.getByRole('button', { name: 'Confirm approval' }).click();
+  await expect(card.getByTestId('decision-record')).toContainText('casey');
+  const record = await platform(request, 'casey', 'approval.get', {
+    initiative_id: INITIATIVE,
+    approval_id,
+  });
+  expect(record.body.status).toBe('approved');
+});
+
 test('an administrator validates, activates and sees the version history; others cannot', async ({
   browser,
   request,
@@ -298,13 +348,13 @@ test('a failing step is reported plainly and keeps the completed step', async ({
 test('switching initiatives shows nothing from the previous one', async ({ browser, page }) => {
   await signIn(page, 'ada', `/i/${INITIATIVE}/workspaces`);
   await page.getByLabel('Show').selectOption('initiative');
-  await expect(page.getByText('Booking confirmations').first()).toBeVisible();
+  await expect(page.getByRole('main').getByText('Booking confirmations').first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Configuration' })).toBeVisible();
 
   // Switch in the app, as a user would; nothing from the first initiative may remain.
   await page.getByRole('link', { name: 'Switch initiative' }).click();
   await page.getByRole('link', { name: 'Field Operations' }).click();
-  await expect(page).toHaveURL(new RegExp(`/i/${OTHER}/workspaces`));
+  await expect(page).toHaveURL(new RegExp(`/i/${OTHER}/`));
   await expect(page.getByText('Booking confirmations')).toHaveCount(0);
   // Ada is only a viewer here, so no administration entries are offered.
   await expect(page.getByRole('link', { name: 'Configuration' })).toHaveCount(0);

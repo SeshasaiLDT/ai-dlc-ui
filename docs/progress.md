@@ -7,11 +7,18 @@ Branch `AIDLC-10-enterprise-ai-dlc-ui`, base `develop` (created from `main` at `
 | AIDLC-76 UX and information architecture | done  | `58d3821`                                  |
 | AIDLC-77 Authenticated shell             | done  | `32d0758`, `74b4357`, `5083e17`            |
 | AIDLC-78 Initiatives and workspaces      | done  | `8dec8fa`, `6a48c17`, `6075fd4`, `2c33f08` |
-| AIDLC-79 Ask AI-DLC                      | done  | `dba76ce`, `7703814`, `e61bd2b`, `f66dd0a` |
+| AIDLC-79 Ask AI-DLC (now Conversation)   | done  | `dba76ce`, `7703814`, `e61bd2b`, `f66dd0a` |
 | AIDLC-80 Task progress and artifacts     | done  | `686beb0`, `ece0c07`, `79b2973`            |
 | AIDLC-81 Approvals                       | done  | `0054f6e`                                  |
 | AIDLC-82 Administration                  | done  | `ebd0c70`, `b39118d`                       |
 | AIDLC-83 Accessibility and responsive    | done  | `aa2bc23`, `b28ab3f`                       |
+
+## Conversation-first redesign
+
+Branch `feature/conversation-first-console` (from `develop`). The home is a conversation with a
+collapsible sidebar, light and dark themes, inline approvals and clarifications; Ask is replaced by
+Advanced controls under the prompt. See [conversation-experience.md](conversation-experience.md).
+Missing platform operations: [conversation-backend-contracts.md](conversation-backend-contracts.md).
 
 ## Remaining
 

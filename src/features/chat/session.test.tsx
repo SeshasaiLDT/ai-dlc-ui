@@ -6,7 +6,7 @@ import type { Runtime } from '../../runtime';
 import { renderApp } from '../../test/render';
 import { clearSubmission, submissionKey, type Submission } from './submission';
 
-const ASK = '/i/atlas-travel/ask?workspace=ws-release';
+const ASK = '/i/atlas-travel/chat?workspace=ws-release';
 const WRITES = [
   'session.start',
   'task.create',
@@ -50,11 +50,11 @@ function holding(stage: string) {
     ext: {
       ...base.ext,
       routing: {
-        async plan(token, request) {
+        async resolve(token, request) {
           sent.push({ operation: 'routing', token });
-          const plan = await base.ext.routing!.plan(token, request);
-          await maybeHold('routing', plan);
-          return plan;
+          const outcome = await base.ext.routing!.resolve(token, request);
+          await maybeHold('routing', outcome);
+          return outcome;
         },
       },
     },
@@ -76,8 +76,8 @@ function holding(stage: string) {
 }
 
 async function submitAuto() {
-  await userEvent.type(await screen.findByLabelText('What do you want done?'), 'Switch me');
-  await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await userEvent.type(await screen.findByLabelText('Message AI-DLC'), 'Switch me please');
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
 }
 
 async function switchTo(persona: string) {
@@ -100,7 +100,9 @@ describe('a submission belongs to the sign-in that started it', () => {
     const h = holding('nothing');
     const { router } = renderApp(ASK, { runtime: h.runtime });
     await submitAuto();
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/tasks\/task-/));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(/\/chat\/ws-release\/session-/),
+    );
     await waitFor(() => expect(h.count('task.resume')).toBe(1));
     const writes = h.sent.filter((item) => WRITES.includes(item.operation));
     expect(writes.map((item) => item.operation)).toEqual([
@@ -181,13 +183,16 @@ describe('a submission belongs to the sign-in that started it', () => {
 
     await switchTo('Riley Admin');
     await act(() => router.navigate(ASK));
-    expect(await screen.findByRole('button', { name: 'Submit' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Send' })).toBeEnabled();
     expect(screen.queryByText(/was not fully submitted/)).not.toBeInTheDocument();
 
     await switchTo('Dana Developer');
     await act(() => router.navigate(ASK));
     await userEvent.click(await screen.findByRole('button', { name: 'Continue this task' }));
-    await waitFor(() => expect(router.state.location.pathname).toContain(taskId!));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(/\/chat\/ws-release\/session-/),
+    );
+    expect(taskId).toEqual(expect.any(String));
     expect(h.count('task.create')).toBe(1);
   });
 

@@ -3,6 +3,7 @@ import type { AuthAdapter, AuthSession } from '../auth/types';
 import { PlatformError } from '../platform/errors';
 import type { Transport } from '../platform/client';
 import type { Runtime } from '../runtime';
+import { emptyForm, stepFor } from '../features/chat/actions';
 import { INITIATIVES, PERSONAS } from './data';
 import { demoAdmin } from './admin';
 import { demoApprovals, signOffOperations } from './approvals';
@@ -76,10 +77,35 @@ export function createDemoRuntime(): Runtime {
     ext: {
       admin: demoAdmin,
       approvals: demoApprovals,
-      // A fixed plan, not a router: the demo does not interpret the words it is given.
+      // Fixed rules, not a router: the demo does not interpret meaning. It exists so every
+      // outcome the platform can answer is reachable without a platform.
       routing: {
-        async plan(token, { initiative_id, objective }) {
+        async resolve(token, { initiative_id, content, known_inputs }) {
           grantFor(personaFor(token), initiative_id);
+          const objective = content.trim();
+          const unrouted = (
+            outcome: 'needs_input' | 'unresolved',
+            reason: string,
+            capability: Capability | null,
+            missing: string[] = [],
+          ) => ({ outcome, reason, capability, workflow: null, missing_inputs: missing });
+          if (objective.split(/\s+/).filter(Boolean).length < 2) {
+            return unrouted('unresolved', 'no_matching_rule', null);
+          }
+          if (/\b(implement|build)\b/i.test(objective)) {
+            const repositoryId = known_inputs?.repository_id?.trim();
+            if (!repositoryId) {
+              return unrouted('needs_input', 'missing_required_input', 'implementation', [
+                'repository_id',
+              ]);
+            }
+            return {
+              outcome: 'routed' as const,
+              workflow: null,
+              capability: 'implementation' as const,
+              steps: [stepFor('implementation', { ...emptyForm, objective, repositoryId })],
+            };
+          }
           const step = (capability: Capability, dependencies: string[], input: object) => ({
             step_id: capability,
             capability,
@@ -88,11 +114,27 @@ export function createDemoRuntime(): Runtime {
             expected_output: { type: 'object' },
           });
           return {
+            outcome: 'routed' as const,
             workflow: 'demo-investigate-then-assess',
+            capability: 'investigation' as const,
             steps: [
               step('investigation', [], {}),
               step('change_impact', ['investigation'], { change_description: objective }),
             ],
+          };
+        },
+      },
+      options: {
+        async get(token, { initiative_id }) {
+          const persona = personaFor(token);
+          const grant = grantFor(persona, initiative_id);
+          return {
+            repositories: [
+              { id: 'atlas-travel-api', name: 'atlas-travel-api', access: 'read_write' },
+            ],
+            jira_projects: ['DEMO'],
+            workflows: ['demo-investigate-then-assess'],
+            capabilities: grant.capabilities,
           };
         },
       },

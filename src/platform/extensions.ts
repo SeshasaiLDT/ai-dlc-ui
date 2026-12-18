@@ -4,6 +4,7 @@
  * supplies labelled fixtures. A member that is absent means the deployment does not offer it, and
  * the screen says so instead of substituting something.
  */
+import type { Capability } from '../app/capabilities';
 import type { PlanStep } from './types';
 
 export interface InitiativeSummary {
@@ -12,10 +13,34 @@ export interface InitiativeSummary {
   description: string;
 }
 
-export interface RoutedPlan {
-  /** What the server selected, to show the user. */
-  workflow: string | null;
-  steps: PlanStep[];
+/** Why the router did not produce a plan. Every value is the platform's own outcome. */
+export type UnroutedOutcome = 'needs_input' | 'unresolved' | 'unavailable' | 'denied' | 'invalid';
+
+/** The platform's answer to `route.resolve`, as the conversation needs it. */
+export type RouteOutcome =
+  | {
+      outcome: 'routed';
+      /** What the server selected, to show the user. */
+      workflow: string | null;
+      capability: Capability;
+      steps: PlanStep[];
+    }
+  | {
+      outcome: UnroutedOutcome;
+      /** The platform's reason code. It is shown as a detail, never rewritten as advice. */
+      reason: string;
+      capability: string | null;
+      workflow: string | null;
+      /** Required input fields the request did not supply (needs_input only). */
+      missing_inputs: string[];
+    };
+
+/** Logical choices the platform offers every member (no settings, no credentials). */
+export interface InitiativeOptions {
+  repositories: { id: string; name: string; access: string }[];
+  jira_projects: string[];
+  workflows: string[];
+  capabilities: string[];
 }
 
 /**
@@ -158,7 +183,13 @@ export interface Extensions {
     ): Promise<ToolApproval>;
   };
   routing?: {
-    plan(token: string, request: { initiative_id: string; objective: string }): Promise<RoutedPlan>;
+    resolve(
+      token: string,
+      request: { initiative_id: string; content: string; known_inputs?: Record<string, string> },
+    ): Promise<RouteOutcome>;
+  };
+  options?: {
+    get(token: string, request: { initiative_id: string }): Promise<InitiativeOptions>;
   };
   initiatives?: { list(token: string): Promise<InitiativeSummary[]> };
 }

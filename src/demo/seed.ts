@@ -15,7 +15,7 @@ const task = (
   task_id: id,
   workspace_id: 'ws-release',
   initiative_id: 'atlas-travel',
-  session_id: null,
+  session_id: 'sess-consent',
   title,
   principal_id: 'dana',
   provider: 'demo',
@@ -73,6 +73,61 @@ export function seedTasks(state: DemoState): void {
       waiting_reason: 'approval_pending',
       execution_state: 'queued',
     }),
+  );
+  state.sessions.push(
+    {
+      session_id: 'sess-consent',
+      workspace_id: 'ws-release',
+      initiative_id: 'atlas-travel',
+      principal_id: 'dana',
+      title: 'Why does sharing skip consent?',
+      status: 'active',
+      started_at: '2026-12-01T09:10:00.000Z',
+      revision: 1,
+    },
+    {
+      session_id: 'sess-help',
+      workspace_id: 'ws-release',
+      initiative_id: 'atlas-travel',
+      principal_id: 'dana',
+      title: 'help',
+      status: 'active',
+      started_at: '2026-11-20T15:00:00.000Z',
+      revision: 1,
+    },
+  );
+  const message = (
+    sequence: number,
+    sessionId: string,
+    text: string,
+    taskId: string | null,
+    created: string,
+  ) => ({
+    session_id: sessionId,
+    sequence,
+    kind: 'user_message' as const,
+    text,
+    task_id: taskId,
+    artifact_id: null,
+    principal_id: 'dana',
+    created_at: created,
+  });
+  state.events.push(
+    message(
+      1,
+      'sess-consent',
+      'Why does sharing skip consent, and what would a fix change?',
+      'task-partial',
+      '2026-12-01T09:10:30.000Z',
+    ),
+    message(
+      2,
+      'sess-consent',
+      'Implement the consent check in atlas-travel-api',
+      'task-approval',
+      '2026-12-01T09:21:00.000Z',
+    ),
+    message(3, 'sess-help', 'help', null, '2026-11-20T15:00:30.000Z'),
   );
   state.executions['task-partial'] = execution('task-partial', 'partial', [
     step('investigation', 'task-partial', {

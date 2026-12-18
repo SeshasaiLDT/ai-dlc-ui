@@ -51,23 +51,30 @@ Added by the platform for this UI. Each is authorized by the server on every cal
 `initiative_id`, and answers `503 <service>_not_configured` where a deployment omits the service.
 Adapters: `src/platform/httpExtensions.ts` and `src/app/useAccess.ts`.
 
-| Ticket | Screen                    | Operation                                    | Request (besides `initiative_id`)                   | Notable errors                                                                                                                 |
-| ------ | ------------------------- | -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 77     | Initiative directory      | `initiative.list`                            | none (the caller is the authenticated principal)    | none; non-members get an empty list                                                                                            |
-| 78     | Navigation, screen guards | `access.get`                                 | none                                                | `403` for a non-member. `can_*` flags decide what is shown; they are not the enforcement                                       |
-| 79     | Ask, Auto                 | `route.resolve`                              | `content`, optional `workflow_ids`, `known_inputs`  | Outcomes `routed`, `needs_input`, `unresolved`, `unavailable`, `denied`, `invalid`                                             |
-| 81     | Approvals                 | `approval.list`, `approval.get`              | `approval_id` for get                               | `404 approval_not_found` (also for another initiative's approval), `403`                                                       |
-| 81     | Approvals                 | `approval.approve`, `approval.reject`        | `approval_id`, `expected_version`                   | `409 stale_approval`, `409 approval_already_decided`, `403`                                                                    |
-| 82     | Configuration             | `initiative.get`, `initiative.revisions`     | none                                                | `403` without policy management                                                                                                |
-| 82     | Configuration             | `initiative.validate`, `initiative.activate` | `profile`; `expected_revision` for activate         | `409 stale_revision`, `409 validation_failed`, `503 audit_unavailable`, `503 configuration_storage_failed`                     |
-| 82     | Configuration             | `membership.list`, `membership.set`          | `principal_id`, `roles`, `enabled`, `expected_etag` | `409 stale_membership`, `400 invalid_role`, `409 cannot_modify_self`, `503 audit_unavailable`, `503 membership_storage_failed` |
+| Ticket | Screen                     | Operation                                    | Request (besides `initiative_id`)                   | Notable errors                                                                                                                 |
+| ------ | -------------------------- | -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 77     | Initiative directory       | `initiative.list`                            | none (the caller is the authenticated principal)    | none; non-members get an empty list                                                                                            |
+| 78     | Navigation, screen guards  | `access.get`                                 | none                                                | `403` for a non-member. `can_*` flags decide what is shown; they are not the enforcement                                       |
+| 79     | Conversation, Auto         | `route.resolve`                              | `content`, optional `workflow_ids`, `known_inputs`  | Outcomes `routed`, `needs_input`, `unresolved`, `unavailable`, `denied`, `invalid`                                             |
+| 81     | Approvals                  | `approval.list`, `approval.get`              | `approval_id` for get                               | `404 approval_not_found` (also for another initiative's approval), `403`                                                       |
+| 81     | Approvals                  | `approval.approve`, `approval.reject`        | `approval_id`, `expected_version`                   | `409 stale_approval`, `409 approval_already_decided`, `403`                                                                    |
+| 82     | Configuration              | `initiative.get`, `initiative.revisions`     | none                                                | `403` without policy management                                                                                                |
+| 82     | Conversation clarification | `initiative.options`                         | none                                                | Logical repositories, Jira projects, workflows and the caller's capabilities. Used to offer repositories when Auto needs one   |
+| 82     | Configuration              | `initiative.validate`, `initiative.activate` | `profile`; `expected_revision` for activate         | `409 stale_revision`, `409 validation_failed`, `503 audit_unavailable`, `503 configuration_storage_failed`                     |
+| 82     | Configuration              | `membership.list`, `membership.set`          | `principal_id`, `roles`, `enabled`, `expected_etag` | `409 stale_membership`, `400 invalid_role`, `409 cannot_modify_self`, `503 audit_unavailable`, `503 membership_storage_failed` |
 
 Behaviours the screens rely on:
 
 - **Auto** runs the platform's router (`route.resolve`). The UI never interprets the words. A
   `routed` answer becomes one plan step with the inputs the server named, and goes through the same
   `task.submit_plan` / `task.start` / `task.resume` path as an explicit action. Every other outcome
-  is shown as a plain message and nothing is created. Explicit actions skip routing.
+  becomes a clarification in the conversation: the message is recorded, no task is created, and the
+  person can supply what `needs_input` named (sent back as `known_inputs`) or choose an action.
+  Explicit actions skip routing. See [conversation-experience.md](conversation-experience.md).
+- **Conversations** are platform sessions. A conversation is one session; each request in it is a
+  task created with its `session_id`. The conversation is rebuilt from `session.events` and the
+  workspace's `task.list`, so a task whose message could not be recorded still appears, under its
+  title. History is `session.list` for the selected workspace.
 - **Tool approvals** are separate from artifact sign-off (`artifact.approve`) and from verification
   verdicts. The queue lists what is pending; a decided request is read by ID so its record stays
   visible. The decision applies to the `version` the reviewer saw, or not at all.
@@ -86,17 +93,18 @@ Behaviours the screens rely on:
 
 In platform mode the UI shows each of these as unavailable and performs no substitute write.
 
-| Need                         | What exists in the platform                 | Missing                                                                |
-| ---------------------------- | ------------------------------------------- | ---------------------------------------------------------------------- |
-| Browser sign-in              | `AuthenticationService` and a provider port | A deployed identity provider and a production `AuthenticationProvider` |
-| Durable memberships          | In-memory `MembershipRepository` only       | A DynamoDB membership store; `membership.set` needs one in production  |
-| Configuration rollback       | `InitiativeRegistry.rollback`               | An operation with revision control and audit; the UI offers no button  |
-| Older revision content       | `InitiativeRegistry.list_revisions`         | `initiative.revisions` returns metadata only                           |
-| Reject an artifact           | `artifact.approve` only                     | A recorded rejection (Jira AIDLC-81 says it is not required)           |
-| Multi-step Auto plans        | The planner accepts caller-built plans      | A planner that produces several steps from free text                   |
-| Diff attached to an approval | Evidence through artifact references        | A diff artifact kind written by the implementation agent               |
-| Workspace search             | Cursor-paged listing                        | Server-side search. The UI filters only the workspaces it has loaded   |
-| Cross-workspace task history | `task.list` per workspace                   | An initiative-wide task query                                          |
+| Need                         | What exists in the platform                 | Missing                                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Browser sign-in              | `AuthenticationService` and a provider port | A deployed identity provider and a production `AuthenticationProvider`                                                                                                                                                   |
+| Durable memberships          | In-memory `MembershipRepository` only       | A DynamoDB membership store; `membership.set` needs one in production                                                                                                                                                    |
+| Configuration rollback       | `InitiativeRegistry.rollback`               | An operation with revision control and audit; the UI offers no button                                                                                                                                                    |
+| Older revision content       | `InitiativeRegistry.list_revisions`         | `initiative.revisions` returns metadata only                                                                                                                                                                             |
+| Reject an artifact           | `artifact.approve` only                     | A recorded rejection (Jira AIDLC-81 says it is not required)                                                                                                                                                             |
+| Multi-step Auto plans        | The planner accepts caller-built plans      | A planner that produces several steps from free text                                                                                                                                                                     |
+| Diff attached to an approval | Evidence through artifact references        | A diff artifact kind written by the implementation agent                                                                                                                                                                 |
+| Workspace search             | Cursor-paged listing                        | Server-side search. The UI filters only the workspaces it has loaded                                                                                                                                                     |
+| Conversational operations    | `session.*`, `task.*`, `route.resolve`      | Idempotent turn, server-written assistant events, an initiative-wide conversation index and search, progress events, task retry, citation fields: [conversation-backend-contracts.md](conversation-backend-contracts.md) |
+| Cross-workspace task history | `task.list` per workspace                   | An initiative-wide task query                                                                                                                                                                                            |
 
 ## How the UI learns access
 

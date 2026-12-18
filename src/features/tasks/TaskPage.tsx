@@ -14,7 +14,7 @@ import { useInitiative } from '../shell/InitiativeLayout';
 import { taskStatus } from './status';
 import { StepList } from './StepList';
 
-function pollInterval(view: TaskView | undefined): number | false {
+export function pollInterval(view: TaskView | undefined): number | false {
   const task = view?.task;
   if (!task) return false;
   if (task.state === 'running') return 3_000;

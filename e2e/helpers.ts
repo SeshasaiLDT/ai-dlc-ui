@@ -33,3 +33,30 @@ export async function expectAccessible(page: Page) {
   );
   expect(overflow, 'horizontal page overflow').toBeLessThanOrEqual(0);
 }
+
+/** On narrow screens the sidebar is a drawer, closed until asked for. */
+export async function openSidebar(page: Page) {
+  const open = page.getByRole('button', { name: 'Open sidebar' });
+  if (await open.isVisible()) await open.click();
+}
+
+/**
+ * Sends one message from the conversation prompt. With `action`, uses the advanced controls to
+ * run exactly that action and fills its extra fields by label; otherwise Auto routes it.
+ */
+export async function sendMessage(
+  page: Page,
+  text: string,
+  options: { action?: string; fields?: Record<string, string> } = {},
+) {
+  await page.getByLabel('Message AI-DLC').fill(text);
+  if (options.action) {
+    const advanced = page.getByRole('button', { name: 'Advanced' });
+    if ((await advanced.getAttribute('aria-expanded')) !== 'true') await advanced.click();
+    await page.getByLabel(options.action, { exact: true }).check();
+    for (const [label, value] of Object.entries(options.fields ?? {})) {
+      await page.getByLabel(label).fill(value);
+    }
+  }
+  await page.getByRole('button', { name: 'Send' }).click();
+}

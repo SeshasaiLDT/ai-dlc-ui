@@ -45,7 +45,7 @@ function Cards({ initiatives }: { initiatives: InitiativeSummary[] }) {
       {initiatives.map((item) => (
         <li key={item.initiative_id}>
           <h2>
-            <Link to={initiativePath(item.initiative_id, 'workspaces')}>{item.name}</Link>
+            <Link to={initiativePath(item.initiative_id, 'chat')}>{item.name}</Link>
           </h2>
           <p>{item.description}</p>
         </li>
@@ -86,7 +86,7 @@ function VerifiedById() {
     try {
       await check(id);
       localStorage.setItem(key, JSON.stringify([...new Set([id, ...remembered])].slice(0, 20)));
-      navigate(initiativePath(id, 'workspaces'));
+      navigate(initiativePath(id, 'chat'));
     } catch (error) {
       setBusy(false);
       setProblem(

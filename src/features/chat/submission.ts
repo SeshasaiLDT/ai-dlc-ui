@@ -18,6 +18,13 @@ export interface Draft {
   steps: PlanStep[];
   /** Workflow named by the routing service, when Auto chose the steps. */
   workflow?: string | null;
+  /** The conversation this turn belongs to. Absent for the first turn of a new conversation. */
+  sessionId?: string | null;
+}
+
+export interface Submitted {
+  taskId: string;
+  sessionId: string;
 }
 
 export interface Submission {
@@ -69,7 +76,7 @@ export const clearSubmission = (key: string) => write(key, null);
  * admitted, or `null` if it did not get that far or the sign-in ended (the stored submission says
  * what is left). A second call while one is running does nothing.
  */
-export async function submit(call: Call, key: string, draft: Draft): Promise<string | null> {
+export async function submit(call: Call, key: string, draft: Draft): Promise<Submitted | null> {
   if (call.ended() || isRunning(key)) return null;
   const previous = parse(key, readRaw(key));
   // Continue an unfinished task with its original content, never a new one.
@@ -94,7 +101,11 @@ export async function submit(call: Call, key: string, draft: Draft): Promise<str
   };
   try {
     if (!current.taskId) {
-      current.sessionId = (await call('session.start', { ...scope })).session_id;
+      // A follow-up turn belongs to the conversation it was typed in. Otherwise this starts one.
+      current.sessionId =
+        current.draft.sessionId ??
+        (await call('session.start', { ...scope, title: current.draft.title.slice(0, 120) }))
+          .session_id;
       current.taskId = (
         await call('task.create', {
           ...scope,
@@ -127,7 +138,7 @@ export async function submit(call: Call, key: string, draft: Draft): Promise<str
       return null;
     }
     save(null);
-    return task.task_id;
+    return { taskId: task.task_id, sessionId: current.sessionId! };
   } catch (error) {
     finish();
     const unknown = error instanceof PlatformError && error.outcomeUnknown;
@@ -141,4 +152,28 @@ export async function submit(call: Call, key: string, draft: Draft): Promise<str
     }
     return null;
   }
+}
+
+/**
+ * Records a request the router could not turn into a plan: the conversation and the user's
+ * message, and nothing else. No task exists, so there is nothing to submit twice. The platform's
+ * explanation is read again when the conversation is opened, not stored by this console.
+ */
+export async function recordUnrouted(
+  call: Call,
+  scope: { initiative_id: string; workspace_id: string },
+  sessionId: string | null | undefined,
+  text: string,
+): Promise<string> {
+  const id =
+    sessionId ??
+    (await call('session.start', { ...scope, title: text.split('\n')[0].slice(0, 120) }))
+      .session_id;
+  await call('session.append_event', {
+    ...scope,
+    session_id: id,
+    kind: 'user_message',
+    text: text.slice(0, 2000),
+  });
+  return id;
 }

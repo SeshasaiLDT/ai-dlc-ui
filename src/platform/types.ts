@@ -270,6 +270,7 @@ export interface Operations {
     response: Workspace;
   };
   'session.start': { request: InWorkspace & { title?: string }; response: Session };
+  'session.list': { request: InWorkspace & Paged; response: Page<Session> };
   'session.append_event': {
     request: InWorkspace & {
       session_id: string;

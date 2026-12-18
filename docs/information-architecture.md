@@ -13,7 +13,8 @@ Sign in
         │   └── Workspace                /workspaces/:workspaceId
         │       ├── Task                 /workspaces/:workspaceId/tasks/:taskId
         │       └── Artifact             /workspaces/:workspaceId/artifacts/:artifactId
-        ├── Ask AI-DLC (guided actions)  /ask
+        ├── Conversation                 /chat            (home: a new conversation)
+        │   └── Conversation             /chat/:workspaceId/:sessionId
         ├── Task history                 /tasks
         ├── Approvals                    /approvals
         └── Administration (separate group, shown only when the server permits)
@@ -23,6 +24,13 @@ Sign in
 
 Every protected URL carries the initiative ID, so reloads and shared links keep their context.
 The header states the active initiative and, inside a workspace, the workspace.
+
+## Conversation first
+
+Free text is the main way in. The sidebar holds New chat, the initiative and workspace in use, the
+workspace's conversation history, and the rest of the hierarchy above. Choosing an action by hand
+(the five names below) is under **Advanced** beside the prompt. Details of a response (steps,
+attempts, trace, raw result) stay collapsed. See [conversation-experience.md](conversation-experience.md).
 
 ## Names people see
 

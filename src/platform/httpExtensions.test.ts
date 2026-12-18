@@ -90,8 +90,9 @@ describe('routing', () => {
   };
 
   it('turns the selected capability into one step carrying the server-named inputs', async () => {
-    const { ext } = fake({ 'route.resolve': { status: 200, body: routed } });
-    const plan = await ext.routing!.plan('t', { initiative_id: 'i', objective: 'why slow' });
+    const { ext, sent } = fake({ 'route.resolve': { status: 200, body: routed } });
+    const plan = await ext.routing!.resolve('t', { initiative_id: 'i', content: 'why slow' });
+    if (plan.outcome !== 'routed') throw new Error('expected a routed plan');
     expect(plan.workflow).toBe('triage');
     expect(plan.steps).toHaveLength(1);
     expect(plan.steps[0]).toMatchObject({
@@ -99,19 +100,83 @@ describe('routing', () => {
       capability: 'investigation',
       invocation: { input: { objective: 'why slow' } },
     });
+    // No known inputs are sent unless the user supplied some.
+    expect(sent[0].envelope.request).toEqual({ initiative_id: 'i', content: 'why slow' });
+  });
+
+  it('sends the answers the user gave to a clarification as known inputs', async () => {
+    const { ext, sent } = fake({
+      'route.resolve': {
+        status: 200,
+        body: {
+          ...routed,
+          capability: 'implementation',
+          invocation_input: { objective: 'x', repository_id: 'api' },
+        },
+      },
+    });
+    const plan = await ext.routing!.resolve('t', {
+      initiative_id: 'i',
+      content: 'x',
+      known_inputs: { repository_id: 'api' },
+    });
+    expect(sent[0].envelope.request).toMatchObject({ known_inputs: { repository_id: 'api' } });
+    expect(plan).toMatchObject({
+      outcome: 'routed',
+      steps: [{ invocation: { input: { objective: 'x', repository_id: 'api' } } }],
+    });
   });
 
   it.each(['needs_input', 'unresolved', 'unavailable', 'denied', 'invalid'])(
-    'reports %s without choosing for the user',
+    'reports %s as the platform said it, without choosing for the user',
     async (outcome) => {
       const { ext } = fake({
-        'route.resolve': { status: 200, body: { ...routed, outcome, capability: null } },
+        'route.resolve': {
+          status: 200,
+          body: { ...routed, outcome, capability: null, missing_inputs: ['repository_id'] },
+        },
       });
       await expect(
-        ext.routing!.plan('t', { initiative_id: 'i', objective: 'x' }),
-      ).rejects.toMatchObject({ code: `routing_${outcome}` });
+        ext.routing!.resolve('t', { initiative_id: 'i', content: 'x' }),
+      ).resolves.toEqual({
+        outcome,
+        reason: 'workflow_matched',
+        capability: null,
+        workflow: 'triage',
+        missing_inputs: ['repository_id'],
+      });
     },
   );
+
+  it('treats a capability this console does not know as unavailable', async () => {
+    const { ext } = fake({
+      'route.resolve': { status: 200, body: { ...routed, capability: 'something_new' } },
+    });
+    await expect(
+      ext.routing!.resolve('t', { initiative_id: 'i', content: 'x' }),
+    ).resolves.toMatchObject({ outcome: 'unavailable', capability: 'something_new' });
+  });
+
+  it('reads the initiative options the platform offers every member', async () => {
+    const { ext, sent } = fake({
+      'initiative.options': {
+        status: 200,
+        body: {
+          initiative_id: 'i',
+          name: 'I',
+          repositories: [{ id: 'api', name: 'api', access: 'read_write' }],
+          jira_projects: [],
+          artifact_stores: ['s'],
+          workflows: ['triage'],
+          capabilities: ['investigation'],
+        },
+      },
+    });
+    const options = await ext.options!.get('t', { initiative_id: 'i' });
+    expect(sent[0].envelope.operation).toBe('initiative.options');
+    expect(options.repositories).toEqual([{ id: 'api', name: 'api', access: 'read_write' }]);
+    expect(options.capabilities).toEqual(['investigation']);
+  });
 });
 
 describe('administration', () => {

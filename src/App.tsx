@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router';
 import { RequireSession } from './app/guards';
 import { PlatformProvider } from './app/PlatformContext';
 import { usePageChrome } from './app/usePageChrome';
@@ -7,7 +7,7 @@ import { ConfigurationPage } from './features/admin/ConfigurationPage';
 import { RequireAdmin } from './features/admin/RequireAdmin';
 import { ApprovalsPage } from './features/approvals/ApprovalsPage';
 import { ArtifactPage } from './features/artifacts/ArtifactPage';
-import { AskPage } from './features/ask/AskPage';
+import { ConversationPage, NewChatPage } from './features/chat/ChatPage';
 import { InitiativesPage } from './features/initiatives/InitiativesPage';
 import { InitiativeLayout } from './features/shell/InitiativeLayout';
 import { SignInCallback, SignInPage } from './features/shell/SignInPage';
@@ -16,6 +16,14 @@ import { TaskPage } from './features/tasks/TaskPage';
 import { WorkspacePage } from './features/workspaces/WorkspacePage';
 import { WorkspacesPage } from './features/workspaces/WorkspacesPage';
 import type { Runtime } from './runtime';
+
+/** The old Ask screen is now the conversation. Its workspace choice carries over. */
+function AskRedirect() {
+  const [params] = useSearchParams();
+  return (
+    <Navigate to={{ pathname: '../chat', search: params.toString() }} replace relative="path" />
+  );
+}
 
 export function AppRoutes() {
   usePageChrome();
@@ -26,10 +34,12 @@ export function AppRoutes() {
       <Route element={<RequireSession />}>
         <Route path="/initiatives" element={<InitiativesPage />} />
         <Route path="/i/:initiativeId" element={<InitiativeLayout />}>
-          <Route index element={<Navigate to="workspaces" replace />} />
+          <Route index element={<Navigate to="chat" replace />} />
+          <Route path="chat" element={<NewChatPage />} />
+          <Route path="chat/:workspaceId/:sessionId" element={<ConversationPage />} />
           <Route path="workspaces" element={<WorkspacesPage />} />
           <Route path="workspaces/:workspaceId" element={<WorkspacePage />} />
-          <Route path="ask" element={<AskPage />} />
+          <Route path="ask" element={<AskRedirect />} />
           <Route path="workspaces/:workspaceId/tasks/:taskId" element={<TaskPage />} />
           <Route path="workspaces/:workspaceId/artifacts/:artifactId" element={<ArtifactPage />} />
           <Route path="tasks" element={<HistoryPage />} />

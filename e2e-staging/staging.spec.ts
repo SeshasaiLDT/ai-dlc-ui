@@ -47,19 +47,20 @@ test('a member signs in, runs an investigation through a hosted agent and reads 
   await page.getByLabel('Name').fill(`Staging check ${new Date().toISOString()}`);
   await page.getByRole('button', { name: 'Create workspace' }).click();
 
-  await page.getByRole('link', { name: 'Ask AI-DLC' }).first().click();
+  await page.getByRole('link', { name: 'New chat' }).click();
+  await page.getByLabel('Message AI-DLC').fill('Summarise how this system is structured.');
+  await page.getByRole('button', { name: 'Advanced' }).click();
   await page.getByLabel('Investigate', { exact: true }).check();
-  await page.getByLabel('What do you want done?').fill('Summarise how this system is structured.');
-  await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page).toHaveURL(/\/tasks\//);
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page).toHaveURL(/\/chat\/[^/]+\/[^/]+$/);
 
   // A finished state, whichever it is, is reported plainly. With an empty knowledge store the
   // honest outcome is a completed task that says the evidence was insufficient.
-  const finished = page.locator('p > .badge', { hasText: /Completed|Failed/ });
-  await expect(finished).toBeVisible({ timeout: 8 * 60_000 });
-  await expect(page.locator('p > .badge', { hasText: 'Completed' })).toBeVisible();
+  const status = page.locator('.turn-status .badge');
+  await expect(status.filter({ hasText: /Completed|Failed/ })).toBeVisible({ timeout: 8 * 60_000 });
+  await expect(status.filter({ hasText: 'Completed' })).toBeVisible();
 
-  // The result survives a reload: it is read back from the platform, not from page state.
+  // The conversation survives a reload: it is read back from the platform, not from page state.
   await page.reload();
-  await expect(page.locator('p > .badge', { hasText: 'Completed' })).toBeVisible();
+  await expect(status.filter({ hasText: 'Completed' })).toBeVisible();
 });

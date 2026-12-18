@@ -18,22 +18,19 @@ describe('task progress', () => {
   });
 
   it('reopens a task by its ID with persisted state after a fresh load', async () => {
-    const first = renderApp('/i/atlas-travel/ask?workspace=ws-release');
-    await userEvent.click(await screen.findByLabelText('Investigate'));
-    await userEvent.type(screen.getByLabelText('What do you want done?'), 'Why is sharing slow?');
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    const first = renderApp('/i/atlas-travel/chat?workspace=ws-release');
+    await userEvent.type(await screen.findByLabelText('Message AI-DLC'), 'Why is sharing slow?');
+    await userEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    await userEvent.click(screen.getByLabelText('Investigate'));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByText('Completed', { selector: '.badge' })).toBeInTheDocument();
     const path = first.router.state.location.pathname;
     first.unmount();
 
     renderApp(path);
     expect(await screen.findByText('Completed', { selector: '.badge' })).toBeInTheDocument();
-    expect(
-      await screen.findByText('Why is sharing slow?', { selector: 'blockquote' }),
-    ).toBeVisible();
-    expect(
-      await screen.findByRole('link', { name: 'Report: Why is sharing slow?' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByLabelText('You')).toHaveTextContent('Why is sharing slow?');
+    expect(await screen.findByText('Report: Why is sharing slow?')).toBeInTheDocument();
   });
 
   it('shows another member the status but not the execution detail', async () => {

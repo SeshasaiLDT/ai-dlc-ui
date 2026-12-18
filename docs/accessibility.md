@@ -15,10 +15,15 @@ was checked. It is not a conformance claim.
 ## Checked automatically (`npm run test:e2e`, Chromium)
 
 - axe rules tagged WCAG 2.0, 2.1 and 2.2 A and AA: sign-in, initiative selection, workspace list and
-  workspace, Ask, task (completed and partial), artifact, approval (including its confirmation
-  dialog), configuration and audit history. Desktop and Pixel 7 viewports.
-- No horizontal page scrolling at those viewports, and at 320 CSS pixels for workspaces, Ask, task
+  workspace, conversation (new, reopened, clarification, inline approval), task (completed and
+  partial), artifact, approval (including its confirmation dialog), configuration and audit history.
+  Desktop and Pixel 7 viewports. The conversation is also checked in both light and dark themes.
+- No horizontal page scrolling at those viewports, and at 320 CSS pixels for workspaces, new chat, a conversation, task
   history, approvals, a task, a diff artifact and configuration.
+- The sidebar on a narrow screen is a drawer: it opens from a labelled toggle, closes with Escape,
+  the close button or the scrim, and navigating closes it. The prompt is a labelled textarea sent
+  with Enter (Shift+Enter for a new line) or the Send button. Progress and clarification regions
+  are live regions or labelled regions, and citations are buttons.
 - Keyboard only (desktop): creating a workspace, rejecting an approval, the skip link, focus staying
   out of the page behind an open dialog, focus return on Escape, and a visible focus outline.
 

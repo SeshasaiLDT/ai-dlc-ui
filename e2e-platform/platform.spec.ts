@@ -8,13 +8,19 @@ async function signIn(page: Page, token: string, path: string) {
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-async function ask(page: Page, action: string, fields: Record<string, string>) {
-  await page.getByRole('link', { name: 'Ask AI-DLC' }).first().click();
+/** One conversation per action, each started from New chat with the action chosen by hand. */
+async function ask(page: Page, action: string, message: string, fields: Record<string, string>) {
+  await page.getByRole('link', { name: 'New chat' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'What should we work on?' }),
+  ).toBeVisible();
+  await page.getByLabel('Message AI-DLC').fill(message);
+  await page.getByRole('button', { name: 'Advanced' }).click();
   await page.getByLabel(action, { exact: true }).check();
   for (const [label, value] of Object.entries(fields)) await page.getByLabel(label).fill(value);
-  await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page).toHaveURL(/\/tasks\//);
-  await expect(page.locator('p > .badge', { hasText: 'Completed' })).toBeVisible();
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page).toHaveURL(/\/chat\/[^/]+\/[^/]+$/);
+  await expect(page.locator('.turn-status .badge', { hasText: 'Completed' })).toBeVisible();
 }
 
 test('workspace, all five actions, task reload, artifact sign-off and audit', async ({
@@ -25,6 +31,10 @@ test('workspace, all five actions, task reload, artifact sign-off and audit', as
   // The directory comes from the platform's initiative.list, filtered by membership.
   await page.locator('ul.cards a').first().click();
   await expect(page).toHaveURL(new RegExp(`/i/${INITIATIVE}/`));
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Workspaces' })
+    .click();
   await page.getByRole('button', { name: 'New workspace' }).click();
   await page.getByLabel('Name').fill('Contract check');
   await page.getByLabel('Who can see it').selectOption('initiative');
@@ -32,29 +42,23 @@ test('workspace, all five actions, task reload, artifact sign-off and audit', as
   await expect(page.getByRole('heading', { name: 'Contract check' })).toBeVisible();
   const workspaceId = new URL(page.url()).pathname.split('/').at(-1)!;
 
-  const objective = 'What do you want done?';
-  await ask(page, 'Investigate', { [objective]: 'investigate it', 'Symptom (optional)': 'slow' });
-  await ask(page, 'Analyze Impact', {
-    [objective]: 'assess it',
-    'Change to assess': 'rename a field',
-  });
-  await ask(page, 'Analyze Code', {
-    [objective]: 'read it',
+  await ask(page, 'Investigate', 'investigate it', { 'Symptom (optional)': 'slow' });
+  await ask(page, 'Analyze Impact', 'assess it', { 'Change to assess': 'rename a field' });
+  await ask(page, 'Analyze Code', 'read it', {
     'Repository IDs (optional, comma separated)': 'repo-one',
   });
-  await ask(page, 'Implement', { [objective]: 'build it', 'Repository ID': 'repo-one' });
-  await ask(page, 'Verify', {
-    [objective]: 'check it',
+  await ask(page, 'Implement', 'build it', { 'Repository ID': 'repo-one' });
+  await ask(page, 'Verify', 'check it', {
     'Artifact ID to verify': 'artifact-one',
     'Acceptance criteria (one per line)': 'It works',
   });
 
   await page.reload();
-  await expect(page.locator('blockquote')).toHaveText('check it');
+  await expect(page.getByLabel('You')).toHaveText('check it');
   await expect(page.getByText('Stub agent received: check it').first()).toBeVisible();
-  await page.getByText('Technical details', { exact: true }).last().click();
+  await page.getByText('Agent activity').click();
   await expect(page.getByText(/a2a\.dispatch/).first()).toBeVisible();
-  const taskUrl = new URL(page.url()).pathname;
+  const taskUrl = (await page.getByRole('link', { name: 'Open task page' }).getAttribute('href'))!;
   const taskId = taskUrl.split('/').at(-1)!;
 
   // The UI does not publish artifacts, so one is published through the platform API.
@@ -76,7 +80,7 @@ test('workspace, all five actions, task reload, artifact sign-off and audit', as
   });
   expect(published.status(), await published.text()).toBe(200);
 
-  await page.reload();
+  await page.goto(taskUrl);
   await page.getByRole('link', { name: 'Published report' }).click();
   await expect(page.getByText('Evidence body from the platform')).toBeVisible();
   const artifactUrl = new URL(page.url()).pathname;
