@@ -1,0 +1,54 @@
+name: Publish dev console
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: publish-dev-console
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/develop' && vars.DEV_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    environment: dev
+    permissions:
+      contents: read
+      checks: read
+      id-token: write
+    env:
+      BUILD: ${{ github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Wait for UI CI on this develop commit
+        run: scripts/wait-for-checks.sh gate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
+          role-duration-seconds: 3600
+      - name: Wait for compatible platform and publish
+        env:
+          VITE_OIDC_AUTHORITY: ${{ vars.OIDC_AUTHORITY }}
+          VITE_OIDC_CLIENT_ID: ${{ vars.OIDC_CLIENT_ID }}
+          VITE_OIDC_SCOPE: openid email profile
+          AIDLC_CONSOLE_BUCKET: ${{ vars.CONSOLE_BUCKET }}
+          AIDLC_DISTRIBUTION_ID: ${{ vars.DISTRIBUTION_ID }}
+          AIDLC_PLATFORM_MARKER_URI: ${{ vars.PLATFORM_MARKER_URI }}
+          AIDLC_CONSOLE_URL: ${{ vars.CONSOLE_URL }}
+        run: scripts/publish-dev.sh
