@@ -38,8 +38,9 @@ npm ci
 npm run build
 printf '{"build_id":"%s","platform_revision":"%s"}\n' "$SHA" "$PLATFORM" > dist/build.json
 
-# Hashed assets can be cached for a year; the entry points must always be revalidated.
-aws s3 sync dist "s3://$AIDLC_CONSOLE_BUCKET" $DRY_RUN --delete \
+# Keep previously published hashed assets for clients using a cached or open console.
+# The entry points must always be revalidated.
+aws s3 sync dist "s3://$AIDLC_CONSOLE_BUCKET" $DRY_RUN \
   --exclude index.html --exclude build.json \
   --cache-control "public, max-age=31536000, immutable"
 aws s3 cp dist/index.html "s3://$AIDLC_CONSOLE_BUCKET/index.html" $DRY_RUN \
@@ -48,8 +49,13 @@ aws s3 cp dist/build.json "s3://$AIDLC_CONSOLE_BUCKET/build.json" $DRY_RUN \
   --cache-control "no-cache" --content-type "application/json"
 
 if [ -z "$DRY_RUN" ]; then
-  aws cloudfront create-invalidation --distribution-id "$AIDLC_DISTRIBUTION_ID" \
-    --paths /index.html /build.json --query 'Invalidation.Id' --output text
+  invalidation="$(aws cloudfront create-invalidation --distribution-id "$AIDLC_DISTRIBUTION_ID" \
+    --paths /index.html /build.json --query 'Invalidation.Id' --output text)"
+  echo "$invalidation"
+  if [ "${AIDLC_WAIT_INVALIDATION:-0}" = 1 ]; then
+    aws cloudfront wait invalidation-completed --distribution-id "$AIDLC_DISTRIBUTION_ID" \
+      --id "$invalidation"
+  fi
   echo "Published console build $SHA (tested against platform $PLATFORM)."
 else
   echo "Dry run: nothing was uploaded."

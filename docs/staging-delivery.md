@@ -91,3 +91,24 @@ of this repository.
 | Approvals inbox, configuration, members    | Not available: those stores are not deployed yet. The console shows the platform's error |
 | Sign-out                                   | May not return to the console with Cognito; to be checked on the first run               |
 | Empty knowledge store                      | Investigations complete and say the evidence was insufficient                            |
+
+## Automatic delivery to dev
+
+The `Publish dev console` GitHub Actions workflow runs when a commit is pushed to
+`develop`. Manual dispatch from that branch is available once the workflow is
+present on the default branch, and push workflow runs can be rerun. It waits for the UI `gate`
+check on the exact commit, verifies that commit is still the latest `develop`, and
+uses a dev-only AWS OIDC role. Staging continues to use the separate manual workflow.
+
+The platform's `Deploy dev platform` workflow records a successful, smoke-tested
+release in a private S3 marker. The UI waits for a `ready` marker whose build is on
+platform `develop` and includes the `.platform-revision` commit. A failed platform
+release cannot advertise readiness. The wait is bounded; rerun the UI workflow if
+its compatible platform build arrives later. The UI retains previously published
+hashed assets for clients with open pages or cached HTML, waits for CloudFront
+invalidation and verifies the live `build.json` SHA.
+
+See the platform repository's `docs/operations/staging-deployment.md` for the one-time
+OIDC role bootstrap and GitHub dev environment settings. Restrict deployment to
+`develop` in the environment settings, then set the repository variable
+`DEV_DEPLOY_ENABLED=true`. There are no long-lived AWS credentials in GitHub.

@@ -24,6 +24,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Validate console deployment scripts
+        run: |
+          for script in scripts/*.sh; do bash -n "$script"; done
+          shellcheck -S warning scripts/*.sh
       - name: Known vulnerabilities in shipped dependencies
         run: npm audit --omit=dev --audit-level=high
       - run: npx playwright install --with-deps chromium
