@@ -132,12 +132,19 @@ describe('explicit action routing', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(CONVERSATION));
     const path = router.state.location.pathname;
+    // Navigation publishes the new URL before React commits the conversation. Wait for the
+    // first recorded turn so typing cannot target the composer that is being unmounted.
+    expect(await screen.findByLabelText('You')).toHaveTextContent('Why does sharing skip consent');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
     await userEvent.type(
-      await screen.findByLabelText('Message AI-DLC'),
+      screen.getByLabelText('Message AI-DLC'),
       'And what would a rollback change',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(screen.getAllByLabelText('You')).toHaveLength(2));
+    expect(screen.getAllByLabelText('You')[1]).toHaveTextContent(
+      'And what would a rollback change',
+    );
     expect(router.state.location.pathname).toBe(path);
     const created = sent.filter((item) => item.operation === 'task.create');
     expect(created).toHaveLength(2);
