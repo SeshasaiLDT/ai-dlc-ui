@@ -23,6 +23,7 @@ for attempt in $(seq 1 90); do
       break
     fi
   fi
+  echo "Waiting for compatible platform release ($attempt/90)"
   sleep 20
 done
 [ "$ready" = 1 ] || { echo 'No compatible, smoke-tested platform deployment.' >&2; exit 1; }
