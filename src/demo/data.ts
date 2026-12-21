@@ -23,7 +23,7 @@ export const PERSONAS: Persona[] = [
   {
     id: 'riley',
     name: 'Riley Admin',
-    description: 'Initiative administrator and approver for Atlas Travel',
+    description: 'Team administrator and approver for Atlas Travel',
     memberships: { 'atlas-travel': 'initiative_admin' },
   },
   {

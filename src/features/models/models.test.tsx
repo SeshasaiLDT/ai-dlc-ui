@@ -198,12 +198,12 @@ describe('registered deployments', () => {
     expect(await screen.findByText(/Deployment registered/)).toBeInTheDocument();
   });
 
-  it('shows deployments read-only to an initiative administrator', async () => {
+  it('shows deployments read-only to a team administrator', async () => {
     await open('riley');
     expect(screen.queryByRole('button', { name: 'Register deployment' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^(Edit|Enable|Disable) / })).toBeNull();
     expect(screen.getByText(/managed by a platform administrator/)).toBeInTheDocument();
-    expect(await screen.findByLabelText('Initiative limit')).toHaveValue('500.00');
+    expect(await screen.findByLabelText('Team limit')).toHaveValue('500.00');
 
     const forbidden = { status: 403, body: { error: 'authorization_failed' } };
     expect(await platform('riley', 'model.available', {})).toEqual(forbidden);
@@ -234,7 +234,7 @@ describe('budgets and escalation', () => {
     expect(screen.getByText(/The routing model classifies the request/)).toBeInTheDocument();
     expect(screen.getByText(/Work starts here/)).toBeInTheDocument();
 
-    const limit = await screen.findByLabelText('Initiative limit');
+    const limit = await screen.findByLabelText('Team limit');
     expect(screen.getByLabelText('Deep reasoning limit')).toHaveValue('200.00');
     expect(button('Activate')).toBeDisabled();
     await userEvent.clear(limit);
@@ -271,7 +271,7 @@ describe('budgets and escalation', () => {
 
   it('keeps the budget revision when only escalation changes, and restores it when a change is undone', async () => {
     await open('riley');
-    const limit = await screen.findByLabelText('Initiative limit');
+    const limit = await screen.findByLabelText('Team limit');
     await userEvent.type(limit, '1');
     expect(screen.getByText(/Budget revision 2/)).toBeInTheDocument();
     await userEvent.type(limit, '{Backspace}');
@@ -303,7 +303,7 @@ describe('budgets and escalation', () => {
 
   it('refuses a draft based on a revision someone else replaced', async () => {
     await open('riley');
-    const limit = await screen.findByLabelText('Initiative limit');
+    const limit = await screen.findByLabelText('Team limit');
     await userEvent.clear(limit);
     await userEvent.type(limit, '900');
     await userEvent.click(button('Validate'));
@@ -318,7 +318,7 @@ describe('budgets and escalation', () => {
     await userEvent.click(button('Activate'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Your draft was not activated');
     await userEvent.click(button('Discard my draft and load the latest'));
-    await waitFor(() => expect(screen.getByLabelText('Initiative limit')).toHaveValue('500.00'));
+    await waitFor(() => expect(screen.getByLabelText('Team limit')).toHaveValue('500.00'));
     expect((await budget()).initiative_limit).toBe('500.00');
   });
 

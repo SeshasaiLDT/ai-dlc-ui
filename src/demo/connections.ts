@@ -142,7 +142,7 @@ export const CATALOG: ProviderSpec[] = [
       ['username', 'password'],
       ['client_id', 'client_secret'],
     ],
-    credential_help: 'Use an integration user with the roles this initiative needs.',
+    credential_help: 'Use an integration user with the roles this team needs.',
     secret_ref_template: `${SECRET_ROOT}/servicenow/{connection_id}`,
     testable: true,
   },

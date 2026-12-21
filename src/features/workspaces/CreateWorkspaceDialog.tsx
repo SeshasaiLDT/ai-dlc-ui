@@ -70,7 +70,7 @@ export function CreateWorkspaceDialog({
           onChange={(event) => setVisibility(event.target.value as Workspace['visibility'])}
         >
           <option value="private">Only me</option>
-          <option value="initiative">Everyone in this initiative</option>
+          <option value="initiative">Everyone in this team</option>
         </select>
         {create.error ? (
           <p className="state state-error" role="alert">

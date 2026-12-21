@@ -142,7 +142,7 @@ function Chat({
           capabilities={capabilities}
           preset={preset?.value}
           disabledReason={
-            cannotStart ? 'Your role in this initiative can read work but not start it.' : null
+            cannotStart ? 'Your role in this team can read work but not start it.' : null
           }
         />
       </div>
@@ -168,7 +168,7 @@ function Welcome({
         changes.
       </p>
       {blocked ? (
-        <p className="notice">Your role in this initiative can read work but not start it.</p>
+        <p className="notice">Your role in this team can read work but not start it.</p>
       ) : capabilities.length ? (
         <p className="meta">
           Available to you: {capabilities.map((item) => CAPABILITY_NAMES[item]).join(', ')}.

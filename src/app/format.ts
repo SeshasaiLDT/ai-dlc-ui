@@ -23,3 +23,7 @@ export function formatRelative(value: string, now: number = Date.now()): string 
   const [unit, size] = STEPS.find(([, size]) => Math.abs(seconds) >= size)!;
   return format.format(Math.round(seconds / size), unit);
 }
+
+export function formatRole(role: string): string {
+  return role === 'initiative_admin' ? 'team admin' : role.replaceAll('_', ' ');
+}

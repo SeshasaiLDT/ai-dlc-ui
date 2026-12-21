@@ -59,7 +59,7 @@ async function editPat(options?: Parameters<typeof platform>[0]) {
 const box = (name: string) => screen.getByRole('checkbox', { name });
 const save = () => screen.getByRole('button', { name: 'Save member' });
 const checkedRoles = () =>
-  ['viewer', 'analyst', 'developer', 'reviewer', 'initiative admin'].filter(
+  ['viewer', 'analyst', 'developer', 'reviewer', 'team admin'].filter(
     (name) => (box(name) as HTMLInputElement).checked,
   );
 

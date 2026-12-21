@@ -111,12 +111,12 @@ export function OnboardForm({ copyFrom, global = false }: { copyFrom?: string; g
 
   return (
     <>
-      {global ? <Link to="/admin/initiatives">All initiatives</Link> : null}
-      <h1>{global ? 'Create initiative' : 'Onboard initiative'}</h1>
+      {global ? <Link to="/admin/initiatives">All teams</Link> : null}
+      <h1>{global ? 'Create team' : 'Onboard team'}</h1>
       {runtime.mode === 'demo' ? <FixtureTag /> : null}
-      <p>Creates a new initiative and names its first administrator, who manages its members.</p>
+      <p>Creates a new team and names its first administrator, who manages its members.</p>
       <form onSubmit={(event: FormEvent) => event.preventDefault()}>
-        <label htmlFor={`${ids}-id`}>Initiative ID</label>
+        <label htmlFor={`${ids}-id`}>Team ID</label>
         <input
           id={`${ids}-id`}
           value={id}
@@ -174,7 +174,7 @@ export function OnboardForm({ copyFrom, global = false }: { copyFrom?: string; g
             </button>
             {runtime.ext.admin && copyFrom ? (
               <button type="button" disabled={busy} onClick={() => copy.mutate()}>
-                Copy this initiative&apos;s configuration
+                Copy this team&apos;s configuration
               </button>
             ) : null}
           </div>
@@ -197,7 +197,7 @@ export function OnboardForm({ copyFrom, global = false }: { copyFrom?: string; g
           {copyError ? (
             <p className="state state-error" role="alert">
               {copyError instanceof PlatformError && copyError.status === 403
-                ? 'You are not an administrator of this initiative, so its configuration cannot be copied.'
+                ? 'You are not an administrator of this team, so its configuration cannot be copied.'
                 : describeError(copyError)}
             </p>
           ) : null}
@@ -256,7 +256,7 @@ export function OnboardForm({ copyFrom, global = false }: { copyFrom?: string; g
               create.mutate();
             }}
           >
-            Create initiative
+            Create team
           </button>
         </div>
         <p className="meta">Creating needs a passing validation of exactly what is shown.</p>

@@ -13,27 +13,27 @@ const platformLike = (transport: Transport): Runtime => ({
   ext: {},
 });
 
-describe('initiative selection', () => {
-  it('lists only initiatives the server returns for the caller', async () => {
+describe('team selection', () => {
+  it('lists only teams the server returns for the caller', async () => {
     renderApp('/initiatives', { persona: 'riley' });
     expect(await screen.findByRole('link', { name: 'Atlas Travel' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Field Operations' })).not.toBeInTheDocument();
   });
 
-  it('without a listing operation, opens only an initiative the platform authorizes', async () => {
+  it('without a listing operation, opens only a team the platform authorizes', async () => {
     const { router } = renderApp('/initiatives', {
       persona: 'riley',
       runtime: platformLike(demoTransport),
     });
-    const input = await screen.findByLabelText('Initiative ID');
+    const input = await screen.findByLabelText('Team ID');
     await userEvent.type(input, 'field-operations');
-    await userEvent.click(screen.getByRole('button', { name: 'Open initiative' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open team' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('did not authorize');
     expect(router.state.location.pathname).toBe('/initiatives');
 
     await userEvent.clear(input);
     await userEvent.type(input, 'atlas-travel');
-    await userEvent.click(screen.getByRole('button', { name: 'Open initiative' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open team' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'What should we work on?' }),
     ).toBeInTheDocument();
@@ -41,6 +41,12 @@ describe('initiative selection', () => {
 });
 
 describe('workspace lifecycle', () => {
+  it('does not offer workspace creation to a read-only member', async () => {
+    renderApp('/i/atlas-travel/workspaces', { persona: 'vic' });
+    await screen.findByRole('heading', { name: 'Workspaces' });
+    expect(screen.queryByRole('button', { name: 'New workspace' })).not.toBeInTheDocument();
+  });
+
   it('creates, keeps in context, searches and archives a workspace', async () => {
     const { router } = renderApp('/i/atlas-travel/workspaces');
     await userEvent.click(await screen.findByRole('button', { name: 'New workspace' }));
@@ -107,8 +113,8 @@ describe('workspace lifecycle', () => {
   });
 });
 
-describe('initiative switching', () => {
-  it('never shows a late response from the previous initiative', async () => {
+describe('team switching', () => {
+  it('never shows a late response from the previous team', async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     const runtime = createDemoRuntime();

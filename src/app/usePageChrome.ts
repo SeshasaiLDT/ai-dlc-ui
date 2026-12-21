@@ -13,12 +13,12 @@ const TITLES: [RegExp, string][] = [
   [/\/admin\/audit$/, 'Audit history'],
   [/\/admin\/connections$/, 'Connections'],
   [/\/admin\/models$/, 'Models'],
-  [/\/admin\/onboard$/, 'Onboard initiative'],
-  [/^\/admin\/initiatives\/new$/, 'Create initiative'],
-  [/^\/admin\/initiatives\/[^/]+$/, 'Edit initiative'],
-  [/^\/admin\/initiatives$/, 'Manage initiatives'],
+  [/\/admin\/onboard$/, 'Onboard team'],
+  [/^\/admin\/initiatives\/new$/, 'Create team'],
+  [/^\/admin\/initiatives\/[^/]+$/, 'Edit team'],
+  [/^\/admin\/initiatives$/, 'Manage teams'],
   [/\/admin$/, 'Configuration'],
-  [/^\/initiatives$/, 'Choose an initiative'],
+  [/^\/initiatives$/, 'Choose a team'],
   [/^\/signin/, 'Sign in'],
 ];
 

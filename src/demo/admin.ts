@@ -23,7 +23,7 @@ function check(
     findings.push({ severity, code, path, message });
   const { git, jira, servicenow } = profile.integrations;
   if (profile.initiative.id !== initiativeId) {
-    add('error', 'identity', 'initiative.id', 'The initiative ID cannot change.');
+    add('error', 'identity', 'initiative.id', 'The team ID cannot change.');
   }
   if (!profile.initiative.name.trim()) {
     add('error', 'name', 'initiative.name', 'A name is required.');
@@ -340,7 +340,7 @@ export const onboardOperations: Record<string, PlatformHandler> = {
           severity: 'error',
           code: 'initiative_mismatch',
           path: 'initiative.id',
-          message: 'The profile belongs to a different initiative.',
+          message: 'The profile belongs to a different team.',
         },
       ];
     }

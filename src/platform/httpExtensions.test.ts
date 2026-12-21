@@ -27,7 +27,7 @@ const approval = {
   target: { repository_id: 'repo-one', branch_name: 'feature/x' },
   requested_by: 'owner',
   requested_at: '2026-12-02T09:00:00Z',
-  reason: 'Initiative policy requires human approval.',
+  reason: 'Team policy requires human approval.',
   decided_by: null,
   decided_at: null,
   task: { task_id: 't1', workspace_id: 'w1' },
@@ -157,7 +157,7 @@ describe('routing', () => {
     ).resolves.toMatchObject({ outcome: 'unavailable', capability: 'something_new' });
   });
 
-  it('reads the initiative options the platform offers every member', async () => {
+  it('reads the team options the platform offers every member', async () => {
     const { ext, sent } = fake({
       'initiative.options': {
         status: 200,

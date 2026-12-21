@@ -92,7 +92,7 @@ export function Assignments({
     onSettled: refresh,
   });
 
-  const heading = <h2>What this initiative uses</h2>;
+  const heading = <h2>What this team uses</h2>;
   if (query.isPending) {
     return (
       <>
@@ -121,15 +121,12 @@ export function Assignments({
     <>
       {heading}
       <p className="meta">
-        Each repository, tracker and knowledge source in this initiative&apos;s configuration can be
+        Each repository, tracker and knowledge source in this team&apos;s configuration can be
         served by one connection.
       </p>
       {!slots.length ? (
         <EmptyState title="Nothing to connect">
-          <p>
-            This initiative&apos;s configuration declares no repository, tracker or knowledge
-            source.
-          </p>
+          <p>This team&apos;s configuration declares no repository, tracker or knowledge source.</p>
         </EmptyState>
       ) : null}
       {RESOURCE_GROUPS.map(([type, title]) => {

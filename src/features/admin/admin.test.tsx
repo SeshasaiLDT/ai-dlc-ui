@@ -9,7 +9,7 @@ const ADMIN = '/i/atlas-travel/admin';
 const scope = { initiative_id: 'atlas-travel' };
 const button = (name: string) => screen.getByRole('button', { name });
 
-describe('initiative administration', () => {
+describe('team administration', () => {
   it('requires a passing validation of the exact draft before activation', async () => {
     renderApp(ADMIN, { persona: 'riley' });
     const git = await screen.findByLabelText('Git');

@@ -98,17 +98,17 @@ export const ISOLATION: [KnowledgeIsolation, string, string][] = [
   [
     'dedicated_instance',
     'Dedicated database',
-    "The whole database instance holds only this initiative's knowledge.",
+    "The whole database instance holds only this team's knowledge.",
   ],
   [
     'separate_location',
     'Separate table',
-    "The database is shared, but this table holds only this initiative's knowledge.",
+    "The database is shared, but this table holds only this team's knowledge.",
   ],
   [
     'filtered_shared_location',
     'Shared table, filtered',
-    'Other initiatives use the same table. The platform always filters rows to this initiative.',
+    'Other teams use the same table. The platform always filters rows to this team.',
   ],
 ];
 

@@ -1,3 +1,4 @@
+import { formatRole } from '../../app/format';
 /** Edits the parts of an Initiative Profile administrators change. Other fields pass through. */
 import { CAPABILITY_LABELS } from '../../app/capabilities';
 import type { InitiativeProfile, Repository } from '../../platform/extensions';
@@ -181,7 +182,7 @@ export function ProfileFields({
             >
               {MODEL_ROLES.map((role) => (
                 <option key={role} value={role}>
-                  {role.replaceAll('_', ' ')}
+                  {formatRole(role)}
                 </option>
               ))}
             </select>

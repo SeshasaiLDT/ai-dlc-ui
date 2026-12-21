@@ -118,7 +118,7 @@ export function Sidebar({
           </Link>
 
           <div className="side-section">
-            <label htmlFor={`${ids}-initiative`}>Initiative</label>
+            <label htmlFor={`${ids}-initiative`}>Team</label>
             <select
               id={`${ids}-initiative`}
               value={initiativeId}
@@ -134,7 +134,7 @@ export function Sidebar({
               ))}
             </select>
             <Link to="/initiatives" className="switch" onClick={mobile ? onClose : undefined}>
-              Switch initiative
+              Switch team
             </Link>
             <label htmlFor={`${ids}-workspace`}>Workspace</label>
             <select
@@ -223,7 +223,7 @@ export function Sidebar({
         </>
       ) : (
         <Link to="/initiatives" className="switch">
-          Switch initiative
+          Switch team
         </Link>
       )}
 

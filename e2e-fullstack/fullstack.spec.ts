@@ -46,13 +46,13 @@ async function newWorkspace(page: Page, name: string) {
 
 const shared = { workspaceId: '', taskId: '', conversation: '' };
 
-test('a developer sees only their initiatives, creates a workspace and runs a guided action', async ({
+test('a developer sees only their teams, creates a workspace and runs a guided action', async ({
   page,
 }) => {
   await signIn(page, 'dana');
   await expect(page.getByRole('link', { name: 'Travel Platform' })).toBeVisible();
   await expect(page.getByText('Field Operations')).toHaveCount(0);
-  await expect(page.getByText('Listing your initiatives')).toHaveCount(0);
+  await expect(page.getByText('Listing your teams')).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Travel Platform' }).click();
   await page
@@ -345,14 +345,14 @@ test('a failing step is reported plainly and keeps the completed step', async ({
   await control(request, 'reset-models');
 });
 
-test('switching initiatives shows nothing from the previous one', async ({ browser, page }) => {
+test('switching teams shows nothing from the previous one', async ({ browser, page }) => {
   await signIn(page, 'ada', `/i/${INITIATIVE}/workspaces`);
   await page.getByLabel('Show').selectOption('initiative');
   await expect(page.getByRole('main').getByText('Booking confirmations').first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Configuration' })).toBeVisible();
 
   // Switch in the app, as a user would; nothing from the first initiative may remain.
-  await page.getByRole('link', { name: 'Switch initiative' }).click();
+  await page.getByRole('link', { name: 'Switch team' }).click();
   await page.getByRole('link', { name: 'Field Operations' }).click();
   await expect(page).toHaveURL(new RegExp(`/i/${OTHER}/`));
   await expect(page.getByText('Booking confirmations')).toHaveCount(0);
@@ -362,6 +362,6 @@ test('switching initiatives shows nothing from the previous one', async ({ brows
   // An account with no membership is refused by the platform, not just hidden.
   const outsider = await (await browser.newContext()).newPage();
   await signIn(outsider, 'finn', `/i/${INITIATIVE}/workspaces`);
-  await expect(outsider.getByText('You do not have access to this initiative.')).toBeVisible();
+  await expect(outsider.getByText('You do not have access to this team.')).toBeVisible();
   await expect(outsider.getByText('Booking confirmations')).toHaveCount(0);
 });

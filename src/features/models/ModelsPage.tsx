@@ -56,7 +56,7 @@ export function ModelsPage() {
       </p>
       {!access.platformAdmin ? (
         <p className="meta">
-          Deployments are managed by a platform administrator. You can change this initiative&apos;s
+          Deployments are managed by a platform administrator. You can change this team&apos;s
           budgets and escalation rules below.
         </p>
       ) : null}
@@ -115,7 +115,7 @@ export function ModelsPage() {
           ))
         : null}
 
-      <h2>Budgets and escalation for this initiative</h2>
+      <h2>Budgets and escalation for this team</h2>
       <InferencePolicy />
 
       {models.data && (open?.kind === 'register' || open?.kind === 'edit') ? (

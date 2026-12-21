@@ -5,16 +5,19 @@ Frontend for the AI-DLC enterprise agent platform.
 ## Responsibilities
 
 - authentication/session UX
-- initiative selection
+- team selection
 - workspace management
 - conversational interaction
 - explicit guided actions
 - task progress
 - artifact viewing
 - approval flows
-- initiative administration
+- team administration
 
 ## Architectural boundary
+
+The UI calls the ownership boundary a Team. Its existing platform API, configuration and stored
+records use the `initiative` terminology. Team IDs are the existing initiative IDs.
 
 The UI does not contain agent logic, model-provider logic, Jira/ServiceNow credentials, or authorization authority.
 

@@ -27,7 +27,7 @@ describe('information architecture', () => {
     expect(labels({ admin: false, connections: true })).toEqual(['Connections', 'Models']);
     expect(labels({ admin: false, connections: false })).toEqual([]);
     expect(adminNavFor({ admin: true, connections: true, platformAdmin: true }).at(-1)?.label).toBe(
-      'Manage initiatives',
+      'Manage teams',
     );
   });
 
@@ -40,11 +40,11 @@ describe('information architecture', () => {
     expect(labels.join(' ')).not.toMatch(/agent|a2a|mcp|orchestrat|invocation/i);
   });
 
-  it('scopes every destination to an initiative', () => {
+  it('scopes every destination to a team', () => {
     expect(initiativePath('atlas travel', 'workspaces')).toBe('/i/atlas%20travel/workspaces');
   });
 
-  it('states the active initiative and workspace', () => {
+  it('states the active team and workspace', () => {
     render(<ContextBar initiative="Atlas Travel" workspace="Release 4" />);
     expect(screen.getByTestId('active-initiative')).toHaveTextContent('Atlas Travel');
     expect(screen.getByTestId('active-workspace')).toHaveTextContent('Release 4');

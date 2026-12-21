@@ -153,8 +153,8 @@ function InitiativeFrame({ initiativeId }: { initiativeId: string }) {
           {access.isPending ? <Loading label="Checking your access…" /> : null}
           {denied ? (
             <div className="state state-error" role="alert">
-              <p>You do not have access to this initiative.</p>
-              <NavLink to="/initiatives">Choose another initiative</NavLink>
+              <p>You do not have access to this team.</p>
+              <NavLink to="/initiatives">Choose another team</NavLink>
             </div>
           ) : access.error ? (
             <ErrorState error={access.error} onRetry={() => void access.refetch()} />

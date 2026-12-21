@@ -17,7 +17,7 @@ describe('protected routes', () => {
     expect(router.state.location.pathname).toBe('/i/atlas-travel/approvals');
   });
 
-  it('shows nothing from an initiative the server does not authorize', async () => {
+  it('shows nothing from a team the server does not authorize', async () => {
     renderApp('/i/field-operations/workspaces', { persona: 'riley' });
     expect(await screen.findByRole('alert')).toHaveTextContent('do not have access');
     expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();

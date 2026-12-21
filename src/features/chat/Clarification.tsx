@@ -26,7 +26,7 @@ const MESSAGE: Record<UnroutedOutcome, string> = {
   needs_input: 'I can take this on, but I need a little more first.',
   unresolved: 'I could not tell which action fits this request.',
   unavailable: 'No available service can handle this request right now.',
-  denied: 'Your access in this initiative does not allow this request.',
+  denied: 'Your access in this team does not allow this request.',
   invalid: 'This request was not accepted as written.',
 };
 

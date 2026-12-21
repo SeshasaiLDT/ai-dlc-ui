@@ -338,7 +338,7 @@ test('a developer cannot reach connections in the console or through the platfor
   expect(create.status).toBe(403);
 });
 
-test('an initiative administrator sees, tests and assigns, but cannot add or change', async ({
+test('a team administrator sees, tests and assigns, but cannot add or change', async ({
   page,
   request,
 }) => {
@@ -550,15 +550,15 @@ test('models are listed by role, and only a platform administrator may register 
   await expect(admin.getByText('Deployment disabled.')).toBeVisible();
 });
 
-test('a platform administrator validates a new initiative without creating it', async ({
+test('a platform administrator validates a new team without creating it', async ({
   page,
   request,
 }) => {
   await signIn(page, 'pat', `/i/${INITIATIVE}/admin/onboard`);
-  await page.getByLabel('Initiative ID').fill('e2e-gamma');
+  await page.getByLabel('Team ID').fill('e2e-gamma');
   await page.getByLabel('Name', { exact: true }).fill('Gamma');
   await page.getByLabel('First administrator').fill('ada');
-  await page.getByRole('button', { name: "Copy this initiative's configuration" }).click();
+  await page.getByRole('button', { name: "Copy this team's configuration" }).click();
   await expect(page.getByLabel('Configuration (JSON)')).toHaveValue(/travel-api/);
   await page.getByRole('button', { name: 'Validate' }).click();
   await expect(page.getByText(/Validation passed\. Nothing has been created yet/)).toBeVisible();
@@ -571,38 +571,53 @@ test('a platform administrator validates a new initiative without creating it', 
   expect(refused.status).toBe(403);
 });
 
-test('global initiative administration creates, edits and deletes through the real platform', async ({
+test('global team administration creates, edits and deletes through the real platform', async ({
   page,
+  browser,
   request,
 }) => {
   const id = 'e2e-initiative-lifecycle';
   await signIn(page, 'pat', '/initiatives');
   await page.getByRole('link', { name: 'Admin portal' }).click();
-  await page.getByRole('link', { name: 'Create initiative' }).click();
-  await page.getByLabel('Initiative ID').fill(id);
+  await page.getByRole('link', { name: 'Create team' }).click();
+  await page.getByLabel('Team ID').fill(id);
   await page.getByLabel('Name', { exact: true }).fill('Lifecycle example');
   await page.getByLabel('Description').fill('Created in the global admin portal');
   await page.getByLabel('First administrator').fill('ada');
   await page.getByRole('button', { name: 'Validate' }).click();
   await expect(page.getByText(/Validation passed/)).toBeVisible();
-  await page.getByRole('button', { name: 'Create initiative' }).click();
+  await page.getByRole('button', { name: 'Create team' }).click();
   await expect(page.getByText(/Created\. ada/)).toBeVisible();
   expect((await platform(request, 'ada', 'access.get', { initiative_id: id })).status).toBe(200);
   expect((await platform(request, 'pat', 'access.get', { initiative_id: id })).status).toBe(403);
-  await page.getByRole('link', { name: 'All initiatives' }).click();
+  // The named team administrator can create a workspace in the newly onboarded team.
+  const admin = await browser.newPage();
+  try {
+    await signIn(admin, 'ada', `/i/${id}/workspaces`);
+    await admin.getByRole('button', { name: 'New workspace' }).click();
+    await admin.getByLabel('Name').fill('Calculator workspace');
+    await admin.getByLabel('Who can see it').selectOption('initiative');
+    await admin.getByRole('button', { name: 'Create workspace' }).click();
+    await expect(
+      admin.getByRole('heading', { name: 'Calculator workspace', level: 1 }),
+    ).toBeVisible();
+  } finally {
+    await admin.close();
+  }
+  await page.getByRole('link', { name: 'All teams' }).click();
   await page.getByRole('link', { name: 'Edit Lifecycle example' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Renamed lifecycle');
   await page.getByRole('button', { name: 'Validate' }).click();
   await expect(page.getByText('Validation passed.')).toBeVisible();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText(/Saved revision 2/)).toBeVisible();
-  await page.getByRole('link', { name: 'All initiatives' }).click();
+  await page.getByRole('link', { name: 'All teams' }).click();
   await page.getByRole('button', { name: 'Delete Renamed lifecycle' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('button', { name: 'Delete initiative' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Delete team' })).toBeDisabled();
   await dialog.getByLabel(`Type ${id} to confirm`).fill(id);
-  await dialog.getByRole('button', { name: 'Delete initiative' }).click();
-  await expect(page.getByText(/Initiative deleted from active use/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Delete team' }).click();
+  await expect(page.getByText(/Team deleted from active use/)).toBeVisible();
   expect((await platform(request, 'ada', 'access.get', { initiative_id: id })).status).toBe(403);
   const denied = await platform(request, 'ada', 'initiative.admin.list', {});
   expect(denied.status).toBe(403);

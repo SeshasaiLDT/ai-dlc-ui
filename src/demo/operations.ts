@@ -12,7 +12,7 @@ export const workspaceOperations: Record<string, Handler> = {
     capabilities: grant.capabilities,
     tool_permissions: [],
     admin_permissions: [],
-    can_create_workspace: grant.capabilities.length > 0,
+    can_create_workspace: grant.capabilities.length > 0 || grant.policyAdmin,
     can_decide_approvals: grant.approver,
     can_manage_configuration: grant.policyAdmin,
     can_manage_memberships: false,
@@ -31,7 +31,7 @@ export const workspaceOperations: Record<string, Handler> = {
     next_cursor: null,
   }),
   'workspace.create': ({ state, persona, grant, initiativeId }, request) => {
-    if (!grant.capabilities.length) fail(403, 'authorization_failed');
+    if (!grant.capabilities.length && !grant.policyAdmin) fail(403, 'authorization_failed');
     const workspace: Workspace = {
       workspace_id: nextId(state, 'ws'),
       initiative_id: initiativeId,
