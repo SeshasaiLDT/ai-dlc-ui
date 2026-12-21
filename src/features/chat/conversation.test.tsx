@@ -79,7 +79,7 @@ describe('history and reopening', () => {
     await screen.findByRole('heading', { level: 1, name: 'Why does sharing skip consent?' });
     const select = screen.getByLabelText('Workspace');
     expect(select).toHaveValue('ws-release');
-    expect(screen.getByLabelText('Initiative')).toHaveValue('atlas-travel');
+    expect(screen.getByLabelText('Team')).toHaveValue('atlas-travel');
     await userEvent.click(screen.getByRole('link', { name: 'New chat' }));
     expect(router.state.location.pathname).toBe('/i/atlas-travel/chat');
     expect(

@@ -51,26 +51,26 @@ const MESSAGES: Record<string, string> = {
   invalid_secret_ref:
     'The secret name does not match what this provider expects. Check the connection ID.',
   invalid_access: 'That access level is not available for this provider.',
-  invalid_initiative: 'One of the selected initiatives does not exist.',
+  invalid_initiative: 'One of the selected teams does not exist.',
   invalid_target: 'That target is not valid for this connection. Choose one from the list.',
   connection_disabled: 'This connection is disabled. Enable it before using it.',
   connection_not_assigned:
-    'This connection is not available to this initiative. A platform administrator can add the initiative to it.',
+    'This connection is not available to this team. A platform administrator can add the team to it.',
   connection_read_only: 'This connection is read-only, so it cannot be assigned with write access.',
   write_policy_disabled:
-    "This initiative's configuration does not allow writes to that system. Enable the write policy under Configuration first.",
+    "This team's configuration does not allow writes to that system. Enable the write policy under Configuration first.",
   unknown_resource:
-    "That resource is no longer part of this initiative's configuration. Reload the page.",
+    "That resource is no longer part of this team's configuration. Reload the page.",
   provider_mismatch: 'That connection is for a different provider than this resource expects.',
   binding_isolation_conflict:
     'That knowledge location is already used with a different isolation choice. Choose the same isolation or another table.',
   stale_assignment:
     'Someone else changed this assignment. Nothing was saved. Reload to see the current assignment.',
   connection_in_use:
-    'An initiative still uses this connection in a way this change would break. Remove or change that assignment first.',
-  initiative_exists: 'An initiative with that ID already exists. Choose another ID.',
-  initiative_disabled: 'This initiative has been deleted from active use.',
-  invalid_confirmation: 'Type the initiative ID exactly to confirm deletion.',
+    'A team still uses this connection in a way this change would break. Remove or change that assignment first.',
+  initiative_exists: 'A team with that ID already exists. Choose another ID.',
+  initiative_disabled: 'This team has been deleted from active use.',
+  invalid_confirmation: 'Type the team ID exactly to confirm deletion.',
   connection_test_failed:
     'The platform could not list targets with this connection. Test the connection to see why.',
   model_not_found: 'That model deployment was not found.',
@@ -102,7 +102,7 @@ const VALIDATION: Record<string, string> = {
   endpoint_not_approved:
     'The host in this connection\'s URL is not listed in the secret\'s "allowed_hosts". Add the host to the secret, or correct the URL, then test again.',
   secret_initiatives_not_allowed:
-    'The secret\'s "allowed_initiatives" does not cover every initiative this connection is offered to. Add the missing initiatives to the secret, or offer the connection to fewer initiatives, then test again.',
+    'The secret\'s "allowed_initiatives" does not cover every team this connection is offered to. Add the missing teams to the secret, or offer the connection to fewer teams, then test again.',
   credential_rejected:
     'The provider rejected the credential. Store a valid credential in the secret, then press Rotate credentials.',
   permission_denied:

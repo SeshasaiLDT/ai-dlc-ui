@@ -71,7 +71,7 @@ describe('deployment status', () => {
     );
   });
 
-  it('answers an initiative administrator about their own initiative only', async () => {
+  it('answers a team administrator about their own team only', async () => {
     await platform('pat', 'connection.create', {
       connection_id: 'field-jira',
       provider_id: 'jira',
@@ -195,7 +195,7 @@ describe('what the secret allows', () => {
     [
       { allowed_hosts: ['api.github.com'], allowed_initiatives: ['atlas-travel'] },
       'secret_initiatives_not_allowed',
-      /does not cover every initiative this connection is offered to/,
+      /does not cover every team this connection is offered to/,
     ],
   ];
   it.each(cases)('fails the test with %o as %s', async (scope, code, text) => {
@@ -208,7 +208,7 @@ describe('what the secret allows', () => {
     expect(stored.body).toMatchObject({ health: 'unhealthy', last_error: code });
   });
 
-  it('passes when the secret names the host and every initiative', async () => {
+  it('passes when the secret names the host and every team', async () => {
     demoControl.secret(GITHUB_SECRET, null, {
       allowed_hosts: ['api.github.com'],
       allowed_initiatives: ['atlas-travel', 'field-operations'],

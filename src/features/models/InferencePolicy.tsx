@@ -93,8 +93,8 @@ export function InferencePolicy() {
   if (isForbidden(query.error)) {
     return (
       <p className="state">
-        Budgets and escalation are part of this initiative&apos;s configuration, which your role
-        cannot change. Ask one of its administrators.
+        Budgets and escalation are part of this team&apos;s configuration, which your role cannot
+        change. Ask one of its administrators.
       </p>
     );
   }
@@ -185,8 +185,8 @@ function PolicyForm({
           handle it. It does not do the work.
         </li>
         <li>
-          <strong>Standard reasoning.</strong> Work starts here, unless this initiative always
-          starts on deep reasoning or a trigger below is already met.
+          <strong>Standard reasoning.</strong> Work starts here, unless this team always starts on
+          deep reasoning or a trigger below is already met.
         </li>
         <li>
           <strong>Deep reasoning.</strong> Work moves here when a trigger below is met. It moves up
@@ -217,7 +217,7 @@ function PolicyForm({
           maxLength={3}
           onChange={(event) => setBudget({ currency: event.target.value.toUpperCase() })}
         />
-        <label htmlFor={`${ids}-initiative`}>Initiative limit</label>
+        <label htmlFor={`${ids}-initiative`}>Team limit</label>
         <input
           id={`${ids}-initiative`}
           value={budget.initiative_limit ?? ''}

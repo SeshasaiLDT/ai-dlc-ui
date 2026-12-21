@@ -211,7 +211,7 @@ export const seedApproval = (): StoredApproval => ({
   summary: 'Commit consent check to atlas-travel-api',
   operation: 'git.commit',
   target: 'repository atlas-travel-api, branch main',
-  reason: 'The initiative requires human approval for Git writes.',
+  reason: 'The team requires human approval for Git writes.',
   risk: 'write',
   requested_by: 'dana',
   requested_at: '2026-12-01T09:25:00.000Z',

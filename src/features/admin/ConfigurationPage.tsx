@@ -1,3 +1,4 @@
+import { formatRole } from '../../app/format';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { formatTime } from '../../app/format';
@@ -21,7 +22,7 @@ export function ConfigurationPage() {
       ) : (
         <>
           <Unavailable
-            title="Initiative configuration"
+            title="Team configuration"
             dependency="initiative.get, initiative.validate, initiative.activate and initiative.revisions operations"
           />
           <Unavailable
@@ -150,7 +151,7 @@ function Memberships({
         {configuration.memberships.map((member) => (
           <li key={member.principal_id}>
             <span>{member.principal_id}</span>
-            <span>{member.roles.join(', ').replaceAll('_', ' ')}</span>
+            <span>{member.roles.map(formatRole).join(', ')}</span>
             <span className="meta">{member.enabled ? 'Enabled' : 'Disabled'}</span>
             {setMember ? (
               <button type="button" disabled={conflict} onClick={() => edit(member)}>
@@ -201,7 +202,7 @@ function Memberships({
                     )
                   }
                 />
-                {role.replaceAll('_', ' ')}
+                {formatRole(role)}
               </label>
             ))}
           </fieldset>

@@ -11,7 +11,7 @@ export function ContextBar({
   return (
     <dl className="context-bar" aria-label="Current context">
       <div>
-        <dt>Initiative</dt>
+        <dt>Team</dt>
         <dd data-testid="active-initiative">{initiative}</dd>
       </div>
       {workspace ? (

@@ -125,7 +125,7 @@ export function AssignDialog({
   const writeBlocked = !slot.write_allowed
     ? type === 'knowledge'
       ? 'Knowledge sources are only ever read.'
-      : `This initiative's configuration does not allow writes to this ${kind}. Enable that write policy under Configuration first.`
+      : `This team's configuration does not allow writes to this ${kind}. Enable that write policy under Configuration first.`
     : connection?.access === 'read_only'
       ? 'The chosen connection is read-only.'
       : null;
@@ -256,9 +256,9 @@ export function AssignDialog({
     return (
       <Dialog title={title} onClose={onClose}>
         <p>
-          No enabled connection for a {kind} is available to this initiative.{' '}
+          No enabled connection for a {kind} is available to this team.{' '}
           {caller.platformAdmin
-            ? 'Add one, or add this initiative to an existing connection.'
+            ? 'Add one, or add this team to an existing connection.'
             : 'Ask a platform administrator to make one available.'}
         </p>
         <div className="actions">
@@ -438,8 +438,8 @@ export function AssignDialog({
           <>
             <h3>Projects</h3>
             <p className="meta">
-              The projects come from this initiative&apos;s configuration. This shows which of them
-              the connection&apos;s credential can reach.
+              The projects come from this team&apos;s configuration. This shows which of them the
+              connection&apos;s credential can reach.
             </p>
             {targets.error ? (
               <p className="state state-error" role="alert">
@@ -468,7 +468,7 @@ export function AssignDialog({
         ) : null}
         {type === 'servicenow' ? (
           <p className="meta">
-            Nothing more to choose: the scope comes from this initiative&apos;s configuration.
+            Nothing more to choose: the scope comes from this team&apos;s configuration.
           </p>
         ) : null}
 

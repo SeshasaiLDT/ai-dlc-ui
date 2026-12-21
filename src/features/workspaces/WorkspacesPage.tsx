@@ -10,7 +10,7 @@ import { ArchiveWorkspace } from './ArchiveWorkspace';
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog';
 
 export function WorkspacesPage() {
-  const { initiativeId } = useInitiative();
+  const { initiativeId, access } = useInitiative();
   const { call } = usePlatform();
   const navigate = useNavigate();
   const [scope, setScope] = useState<'mine' | 'initiative'>('mine');
@@ -40,9 +40,11 @@ export function WorkspacesPage() {
     <>
       <div className="page-head">
         <h1>Workspaces</h1>
-        <button type="button" className="primary" onClick={() => setCreating(true)}>
-          New workspace
-        </button>
+        {access.canCreateWorkspace ? (
+          <button type="button" className="primary" onClick={() => setCreating(true)}>
+            New workspace
+          </button>
+        ) : null}
       </div>
       <div className="filters">
         <div>
@@ -53,7 +55,7 @@ export function WorkspacesPage() {
             onChange={(event) => setScope(event.target.value as typeof scope)}
           >
             <option value="mine">My workspaces</option>
-            <option value="initiative">Shared with the initiative</option>
+            <option value="initiative">Shared with the team</option>
           </select>
         </div>
         <div>

@@ -80,7 +80,7 @@ export function ConnectionsPage() {
       </p>
       {!access.platformAdmin ? (
         <p className="meta">
-          You can test these connections and choose which of them this initiative uses. Adding and
+          You can test these connections and choose which of them this team uses. Adding and
           changing connections is done by a platform administrator.
         </p>
       ) : null}
@@ -105,8 +105,8 @@ export function ConnectionsPage() {
         <EmptyState title="No connections yet">
           <p>
             {access.platformAdmin
-              ? 'Add a connection, then assign it to this initiative below.'
-              : 'A platform administrator has not made any connection available to this initiative.'}
+              ? 'Add a connection, then assign it to this team below.'
+              : 'A platform administrator has not made any connection available to this team.'}
           </p>
         </EmptyState>
       ) : null}
@@ -229,7 +229,7 @@ function ConnectionCard({
             <dd>
               {connection.initiatives.length
                 ? connection.initiatives.map(initiativeName).join(', ')
-                : 'No initiative'}
+                : 'No team'}
             </dd>
           </>
         ) : null}
@@ -322,7 +322,7 @@ function StatusDialog({
       <p>
         {enable
           ? 'The platform will use this connection again wherever it is assigned.'
-          : 'The platform stops using this connection at once, including wherever an initiative has it assigned. Work that needs it will fail until it is enabled again.'}
+          : 'The platform stops using this connection at once, including wherever a team has it assigned. Work that needs it will fail until it is enabled again.'}
       </p>
       {change.error ? (
         <p className="state state-error" role="alert">

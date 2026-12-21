@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectAccessible, offline, openSidebar, sendMessage, signIn } from './helpers';
 
-test('sign in, choose an initiative, converse, reopen the conversation and inspect a result', async ({
+test('sign in, choose a team, converse, reopen the conversation and inspect a result', async ({
   page,
 }) => {
   const external = await offline(page);
@@ -280,7 +280,7 @@ test('connections: switching connection while assigning starts the choice again'
   );
 });
 
-test('connections: an initiative administrator tests and assigns only; others are refused', async ({
+test('connections: a team administrator tests and assigns only; others are refused', async ({
   page,
 }) => {
   await signIn(page, 'Riley Admin', '/i/atlas-travel/admin/connections');
@@ -321,14 +321,14 @@ test('models: deployments by tier, and a budget validated and activated', async 
     }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Register deployment' })).toHaveCount(0);
-  await page.getByLabel('Initiative limit').fill('750.00');
+  await page.getByLabel('Team limit').fill('750.00');
   await page.getByRole('button', { name: 'Validate' }).click();
   await expect(page.getByText('Validation passed.')).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Activate' }).click();
   await expect(page.getByText('Activated.', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel('Initiative limit')).toHaveValue('750.00');
+  await expect(page.getByLabel('Team limit')).toHaveValue('750.00');
   await expect(page.getByText(/Budget revision 2/)).toBeVisible();
 
   await openSidebar(page);
@@ -353,20 +353,18 @@ test('models: deployments by tier, and a budget validated and activated', async 
   await expectAccessible(page);
 });
 
-test('onboarding: a platform administrator validates, then creates an initiative', async ({
-  page,
-}) => {
+test('onboarding: a platform administrator validates, then creates a team', async ({ page }) => {
   await signIn(page, 'Pat Platform', '/i/atlas-travel/admin/onboard');
-  await expect(page.getByRole('heading', { level: 1, name: 'Onboard initiative' })).toBeVisible();
-  await page.getByLabel('Initiative ID').fill('gamma');
+  await expect(page.getByRole('heading', { level: 1, name: 'Onboard team' })).toBeVisible();
+  await page.getByLabel('Team ID').fill('gamma');
   await page.getByLabel('Name', { exact: true }).fill('Gamma');
   await page.getByLabel('First administrator').fill('riley');
-  await page.getByRole('button', { name: "Copy this initiative's configuration" }).click();
+  await page.getByRole('button', { name: "Copy this team's configuration" }).click();
   await expect(page.getByLabel('Configuration (JSON)')).toHaveValue(/atlas-travel-api/);
   await page.getByRole('button', { name: 'Validate' }).click();
   await expect(page.getByText(/Validation passed\. Nothing has been created yet/)).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Create initiative' }).click();
+  await page.getByRole('button', { name: 'Create team' }).click();
   await expect(page.getByText(/Created\. riley is its first administrator/)).toBeVisible();
 
   // The administrator named can open it.

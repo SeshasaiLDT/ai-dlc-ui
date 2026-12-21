@@ -5,7 +5,7 @@ import { useInitiative } from '../shell/InitiativeLayout';
 export function NoAccess() {
   return (
     <div className="state state-error" role="alert">
-      <p>You do not have administration access to this initiative.</p>
+      <p>You do not have administration access to this team.</p>
     </div>
   );
 }

@@ -314,7 +314,7 @@ export function ConnectionDialog({
         ) : null}
 
         <fieldset>
-          <legend>Initiatives that may use it</legend>
+          <legend>Teams that may use it</legend>
           {listed.map((item) => (
             <label className="check" key={item.id}>
               <input
@@ -347,7 +347,7 @@ export function ConnectionDialog({
               <SecretFields alternatives={spec.secret_fields} />
               <p>
                 The secret must also say where it may be used: <code>allowed_initiatives</code>, a
-                list of the IDs of every initiative chosen above
+                list of the IDs of every team chosen above
                 {host ? (
                   <>
                     , and <code>allowed_hosts</code>, a list holding the exact host of the URL above

@@ -25,7 +25,7 @@ export const adminNav: readonly NavItem[] = [
   { id: 'audit', label: 'Audit history', path: 'admin/audit' },
   {
     id: 'initiatives',
-    label: 'Manage initiatives',
+    label: 'Manage teams',
     path: '/admin/initiatives',
     requires: 'platformAdmin',
   },

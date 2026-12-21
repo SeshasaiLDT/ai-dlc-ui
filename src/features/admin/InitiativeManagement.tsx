@@ -20,7 +20,7 @@ export function PlatformAdminLayout() {
   return (
     <div className="app">
       <AppHeader>
-        <Link to="/initiatives">My initiatives</Link>
+        <Link to="/initiatives">My teams</Link>
       </AppHeader>
       <main id="main" tabIndex={-1}>
         {access.isPending ? <Loading label="Checking platform administration access…" /> : null}
@@ -73,7 +73,7 @@ export function InitiativeManagementPage() {
     onSuccess: async (result) => {
       setSelected(null);
       setNotice(
-        `Initiative deleted from active use.${result.audit_recorded === false ? ` ${AUDIT_UNRECORDED}` : ''}`,
+        `Team deleted from active use.${result.audit_recorded === false ? ` ${AUDIT_UNRECORDED}` : ''}`,
       );
       await invalidate(result.initiative_id);
     },
@@ -87,20 +87,20 @@ export function InitiativeManagementPage() {
   return (
     <>
       <div className="page-head">
-        <h1>Manage initiatives</h1>
+        <h1>Manage teams</h1>
         <Link className="button primary" to={`${ROOT}/new`}>
-          Create initiative
+          Create team
         </Link>
       </div>
-      <p>Manage initiative profiles and lifecycle across the platform.</p>
+      <p>Manage team profiles and lifecycle across the platform.</p>
       {notice ? (
         <p className="notice" role="status">
           {notice}
         </p>
       ) : null}
-      {query.isPending ? <Loading label="Loading initiatives…" /> : null}
+      {query.isPending ? <Loading label="Loading teams…" /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
-      {query.data && !query.data.items.length ? <EmptyState title="No initiatives yet." /> : null}
+      {query.data && !query.data.items.length ? <EmptyState title="No teams yet." /> : null}
       {query.data?.items.length ? (
         <ul className="cards">
           {query.data.items.map((initiative) => (
@@ -137,8 +137,8 @@ export function InitiativeManagementPage() {
       {selected ? (
         <Dialog title={`Delete ${selected.name}?`} onClose={close}>
           <p>
-            Members will lose access to this initiative. Its ID, workspaces, configuration revisions
-            and audit history are retained. Existing active remote work may still finish.
+            Members will lose access to this team. Its ID, workspaces, configuration revisions and
+            audit history are retained. Existing active remote work may still finish.
           </p>
           <label htmlFor={id}>Type {selected.initiative_id} to confirm</label>
           <input
@@ -165,7 +165,7 @@ export function InitiativeManagementPage() {
               }
               onClick={() => deletion.mutate(selected)}
             >
-              {deletion.isPending ? 'Deleting…' : 'Delete initiative'}
+              {deletion.isPending ? 'Deleting…' : 'Delete team'}
             </button>
           </div>
         </Dialog>
@@ -184,8 +184,8 @@ export function InitiativeEditPage() {
   });
   return (
     <>
-      <Link to={ROOT}>All initiatives</Link>
-      {query.isPending ? <Loading label="Loading initiative configuration…" /> : null}
+      <Link to={ROOT}>All teams</Link>
+      {query.isPending ? <Loading label="Loading team configuration…" /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {query.data ? (
         <InitiativeEditor
@@ -300,14 +300,12 @@ function InitiativeEditor({
   };
   return (
     <>
-      <h1>{deleted ? 'Deleted initiative' : 'Edit initiative'}</h1>
+      <h1>{deleted ? 'Deleted team' : 'Edit team'}</h1>
       <p className="meta">
         {id} · Revision {current.revision}
       </p>
       {deleted ? (
-        <p className="notice">
-          This initiative is disabled. Its retained configuration is read-only.
-        </p>
+        <p className="notice">This team is disabled. Its retained configuration is read-only.</p>
       ) : null}
       {notice ? (
         <p className="notice" role="status">
@@ -362,7 +360,7 @@ function InitiativeEditor({
             {describeError(save.error ?? validate.error)}
           </p>
         ) : null}
-        {reloadError ? <p role="alert">Could not reload the current initiative.</p> : null}
+        {reloadError ? <p role="alert">Could not reload the current team.</p> : null}
         {!deleted ? (
           <div className="actions">
             <button

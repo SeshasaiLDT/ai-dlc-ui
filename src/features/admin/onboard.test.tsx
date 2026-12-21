@@ -11,24 +11,24 @@ const platform = (persona: string, operation: string, request: object) =>
 
 async function fill(id: string) {
   renderApp(PAGE, { persona: 'pat' });
-  await userEvent.type(await screen.findByLabelText('Initiative ID'), id);
+  await userEvent.type(await screen.findByLabelText('Team ID'), id);
   await userEvent.type(screen.getByLabelText('Name'), 'Gamma');
   await userEvent.type(screen.getByLabelText('First administrator'), 'riley');
 }
 
-describe('onboarding an initiative', () => {
+describe('onboarding a team', () => {
   it('validates without creating, then creates and names the first administrator', async () => {
     await fill('gamma');
-    expect(button('Create initiative')).toBeDisabled();
-    await userEvent.click(button("Copy this initiative's configuration"));
+    expect(button('Create team')).toBeDisabled();
+    await userEvent.click(button("Copy this team's configuration"));
     await screen.findByDisplayValue(/"atlas-travel-api"/);
     await userEvent.click(button('Validate'));
     expect(await screen.findByText(/Validation passed\. Nothing has been created/)).toBeVisible();
     expect(await createDemoRuntime().ext.initiatives!.list('demo:riley')).toHaveLength(1);
 
-    await userEvent.click(button('Create initiative'));
+    await userEvent.click(button('Create team'));
     expect(await screen.findByText(/Created\. riley is its first administrator/)).toBeVisible();
-    expect(button('Create initiative')).toBeDisabled();
+    expect(button('Create team')).toBeDisabled();
     // The administrator named can now open it; the platform administrator is not a member.
     expect(await createDemoRuntime().ext.initiatives!.list('demo:riley')).toContainEqual(
       expect.objectContaining({ initiative_id: 'gamma', name: 'Gamma' }),
@@ -49,7 +49,7 @@ describe('onboarding an initiative', () => {
     await userEvent.click(button('Validate'));
     expect(await screen.findByText(/Validation failed\. Nothing was created/)).toBeVisible();
     expect(screen.getByText(/Enable the git integration/)).toBeInTheDocument();
-    expect(button('Create initiative')).toBeDisabled();
+    expect(button('Create team')).toBeDisabled();
 
     fireEvent.change(editor, { target: { value: '{ not json' } });
     expect(screen.getByText(/not a JSON object yet/)).toBeInTheDocument();
@@ -60,7 +60,7 @@ describe('onboarding an initiative', () => {
     await fill('field-operations');
     await userEvent.click(button('Validate'));
     await screen.findByText(/Validation passed/);
-    await userEvent.click(button('Create initiative'));
+    await userEvent.click(button('Create team'));
     expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
   });
 
@@ -68,7 +68,7 @@ describe('onboarding an initiative', () => {
     renderApp(PAGE, { persona: 'riley' });
     expect(await screen.findByRole('alert')).toHaveTextContent('do not have administration access');
     const nav = await screen.findByRole('navigation', { name: 'Primary' });
-    expect(within(nav).queryByRole('link', { name: 'Manage initiatives' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Manage teams' })).toBeNull();
     const refused = await platform('riley', 'initiative.onboard', {
       initiative_id: 'gamma',
       administrator_id: 'riley',

@@ -14,7 +14,7 @@ export function InitiativesPage() {
     <div className="app">
       <AppHeader />
       <main id="main" tabIndex={-1}>
-        <h1>Choose an initiative</h1>
+        <h1>Choose a team</h1>
         {runtime.ext.initiatives ? <Directory /> : <VerifiedById />}
       </main>
     </div>
@@ -28,9 +28,9 @@ function Directory() {
     queryKey: ['initiatives', subject],
     queryFn: () => runtime.ext.initiatives!.list(token),
   });
-  if (query.isPending) return <Loading label="Loading your initiatives…" />;
+  if (query.isPending) return <Loading label="Loading your teams…" />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  if (!query.data.length) return <EmptyState title="You are not a member of any initiative." />;
+  if (!query.data.length) return <EmptyState title="You are not a member of any team." />;
   return (
     <>
       {runtime.mode === 'demo' ? <FixtureTag /> : null}
@@ -91,7 +91,7 @@ function VerifiedById() {
       setBusy(false);
       setProblem(
         error instanceof PlatformError && (error.status === 403 || error.status === 400)
-          ? 'The platform did not authorize that initiative for your account.'
+          ? 'The platform did not authorize that team for your account.'
           : describeError(error),
       );
     }
@@ -100,7 +100,7 @@ function VerifiedById() {
   return (
     <>
       <Unavailable
-        title="Listing your initiatives"
+        title="Listing your teams"
         dependency="an initiative.list operation filtered by membership"
       />
       {verified.length ? (
@@ -112,7 +112,7 @@ function VerifiedById() {
         </>
       ) : null}
       <form onSubmit={(event) => void open(event)}>
-        <label htmlFor="initiative-id">Initiative ID</label>
+        <label htmlFor="initiative-id">Team ID</label>
         <input
           id="initiative-id"
           value={value}
@@ -120,7 +120,7 @@ function VerifiedById() {
           required
         />
         <button type="submit" className="primary" disabled={busy}>
-          {busy ? 'Checking…' : 'Open initiative'}
+          {busy ? 'Checking…' : 'Open team'}
         </button>
         {problem ? (
           <p className="state state-error" role="alert">

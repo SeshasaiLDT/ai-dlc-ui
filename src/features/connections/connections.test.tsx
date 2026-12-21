@@ -176,12 +176,12 @@ describe('changing a connection', () => {
 
     // Disabling is the stop switch: it works even for a connection an initiative uses.
     await userEvent.click(button('Disable Acme GitHub'));
-    expect(dialog().getByText(/including wherever an initiative has it assigned/)).toBeVisible();
+    expect(dialog().getByText(/including wherever a team has it assigned/)).toBeVisible();
     await userEvent.click(dialog().getByRole('button', { name: 'Disable connection' }));
     await waitFor(() => expect(card('Acme GitHub').getByText('Disabled')).toBeInTheDocument());
   });
 
-  it('refuses to take a connection away from an initiative that still uses it', async () => {
+  it('refuses to take a connection away from a team that still uses it', async () => {
     await open();
     await userEvent.click(button('Edit Acme GitHub'));
     const form = dialog();
@@ -284,7 +284,7 @@ describe('testing and rotating', () => {
   });
 });
 
-describe('assigning connections to the initiative', () => {
+describe('assigning connections to the team', () => {
   it('lists every resource of the configuration with its assignment', async () => {
     await open();
     expect(
@@ -390,7 +390,7 @@ describe('assigning connections to the initiative', () => {
     await open();
     await userEvent.click(button('Assign incident-history'));
     const form = dialog();
-    expect(form.getByText(/platform always filters rows to this initiative/)).toBeInTheDocument();
+    expect(form.getByText(/platform always filters rows to this team/)).toBeInTheDocument();
     expect(form.getByRole('button', { name: 'Save assignment' })).toBeDisabled();
     await userEvent.click(await form.findByRole('radio', { name: /incident_chunks/ }));
     await userEvent.click(form.getByRole('radio', { name: /Separate table/ }));
@@ -472,7 +472,7 @@ describe('assigning connections to the initiative', () => {
 });
 
 describe('who may do what', () => {
-  it('lets an initiative administrator test and assign, but not add or change connections', async () => {
+  it('lets a team administrator test and assign, but not add or change connections', async () => {
     await open('riley');
     expect(screen.queryByRole('button', { name: 'Add connection' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^(Edit|Disable|Enable|Rotate)/ })).toBeNull();
