@@ -120,16 +120,30 @@ test('workspace, all five actions, task reload, artifact sign-off and audit', as
   await page.getByRole('button', { name: 'Archive Contract check' }).click();
   await page.getByRole('button', { name: 'Archive workspace' }).click();
   await expect(page.getByText('Archived, read-only')).toBeVisible();
+
+  // A team administrator can organize workspaces even without agent capability grants.
+  await page.goto(`/i/${INITIATIVE}/workspaces`);
+  await page.getByRole('button', { name: 'New workspace' }).click();
+  await page.getByLabel('Name').fill('Admin workspace');
+  await page.getByLabel('Who can see it').selectOption('initiative');
+  await page.getByRole('button', { name: 'Create workspace' }).click();
+  await expect(page.getByRole('heading', { name: 'Admin workspace', level: 1 })).toBeVisible();
 });
 
-test('denied roles and bad credentials get nothing', async ({ page }) => {
+test('denied roles and bad credentials get nothing', async ({ page, request }) => {
   await signIn(page, 'local-viewer', `/i/${INITIATIVE}/workspaces`);
   await expect(page.getByRole('link', { name: 'Configuration' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'New workspace' }).click();
-  await page.getByLabel('Name').fill('Not allowed');
-  await page.getByRole('button', { name: 'Create workspace' }).click();
-  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('did not authorize');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('heading', { name: 'Workspaces' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New workspace' })).toHaveCount(0);
+  // Hiding the control is only UX; the real service must also refuse the operation.
+  const denied = await request.post('/invocations', {
+    headers: { Authorization: 'Bearer local-viewer' },
+    data: {
+      operation: 'workspace.create',
+      request: { initiative_id: INITIATIVE, name: 'Not allowed' },
+    },
+  });
+  expect(denied.status()).toBe(403);
 
   await page.goto('/i/initiative-unknown/workspaces');
   await expect(page.getByRole('alert')).toContainText('do not have access');
