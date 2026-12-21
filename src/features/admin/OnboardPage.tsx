@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { usePlatform, useSession } from '../../app/PlatformContext';
 import { FixtureTag } from '../../components/states';
 import { AUDIT_UNRECORDED, describeError, PlatformError } from '../../platform/errors';
@@ -35,13 +36,18 @@ const pretty = (value: unknown) => JSON.stringify(value, null, 2);
  */
 export function OnboardPage() {
   const { initiativeId } = useInitiative();
+  return <OnboardForm copyFrom={initiativeId} />;
+}
+
+export function OnboardForm({ copyFrom, global = false }: { copyFrom?: string; global?: boolean }) {
   const { call, runtime } = usePlatform();
-  const { token } = useSession();
+  const { token, subject } = useSession();
   const client = useQueryClient();
   const ids = useId();
   const [id, setId] = useState('');
   const [name, setName] = useState('');
-  const [administrator, setAdministrator] = useState('');
+  const [description, setDescription] = useState('');
+  const [administrator, setAdministrator] = useState(global ? subject : '');
   const [text, setText] = useState(() => pretty(TEMPLATE));
   const [copyError, setCopyError] = useState<unknown>(null);
   const [checked, setChecked] = useState<{ key: string; result: OnboardingResult } | null>(null);
@@ -61,10 +67,15 @@ export function OnboardPage() {
     administrator_id: administrator.trim(),
     profile: {
       ...parsed,
-      initiative: { ...(parsed?.initiative as object | undefined), id, name: name.trim() },
+      initiative: {
+        ...(parsed?.initiative as object | undefined),
+        id,
+        name: name.trim(),
+        ...(global ? { description: description.trim() } : {}),
+      },
     },
   });
-  const key = JSON.stringify([id, name, administrator, text]);
+  const key = JSON.stringify([id, name, description, administrator, text]);
   const idValid = IDENTIFIER.test(id);
   const ready = idValid && !!name.trim() && /^\S+$/.test(administrator.trim()) && !!parsed;
 
@@ -79,34 +90,37 @@ export function OnboardPage() {
     mutationFn: () => call('initiative.onboard', request()),
     onSuccess: (result) => {
       setChecked({ key, result });
-      return client.invalidateQueries({ queryKey: ['initiatives'] });
+      return Promise.all([
+        client.invalidateQueries({ queryKey: ['initiatives'] }),
+        client.invalidateQueries({ queryKey: ['platform-initiatives'] }),
+      ]);
     },
   });
   const result = checked?.key === key ? checked.result : null;
   const copy = useMutation({
-    mutationFn: () => runtime.ext.admin!.get(token, { initiative_id: initiativeId }),
+    mutationFn: () => runtime.ext.admin!.get(token, { initiative_id: copyFrom! }),
     onSuccess: (configuration) => {
       setCopyError(null);
       setText(pretty(configuration.current.profile));
     },
     onError: setCopyError,
   });
+  const busy = validate.isPending || create.isPending || copy.isPending;
   const error = validate.error ?? create.error;
   const forbidden = error instanceof PlatformError && error.status === 403;
 
   return (
     <>
-      <h1>Onboard initiative</h1>
+      {global ? <Link to="/admin/initiatives">All initiatives</Link> : null}
+      <h1>{global ? 'Create initiative' : 'Onboard initiative'}</h1>
       {runtime.mode === 'demo' ? <FixtureTag /> : null}
-      <p>
-        Creates a new initiative and names its first administrator. From then on that person manages
-        its configuration and members; you will not be a member of it.
-      </p>
+      <p>Creates a new initiative and names its first administrator, who manages its members.</p>
       <form onSubmit={(event: FormEvent) => event.preventDefault()}>
         <label htmlFor={`${ids}-id`}>Initiative ID</label>
         <input
           id={`${ids}-id`}
           value={id}
+          disabled={busy}
           maxLength={80}
           autoComplete="off"
           spellCheck={false}
@@ -119,11 +133,29 @@ export function OnboardPage() {
           later.
         </p>
         <label htmlFor={`${ids}-name`}>Name</label>
-        <input id={`${ids}-name`} value={name} onChange={(event) => setName(event.target.value)} />
+        <input
+          id={`${ids}-name`}
+          value={name}
+          disabled={busy}
+          onChange={(event) => setName(event.target.value)}
+        />
+        {global ? (
+          <>
+            <label htmlFor={`${ids}-description`}>Description</label>
+            <textarea
+              id={`${ids}-description`}
+              value={description}
+              disabled={busy}
+              onChange={(event) => setDescription(event.target.value)}
+              rows={3}
+            />
+          </>
+        ) : null}
         <label htmlFor={`${ids}-admin`}>First administrator</label>
         <input
           id={`${ids}-admin`}
           value={administrator}
+          disabled={busy}
           autoComplete="off"
           spellCheck={false}
           aria-describedby={`${ids}-admin-help`}
@@ -133,39 +165,43 @@ export function OnboardPage() {
           The person&apos;s subject from your identity provider, exactly as the platform sees it.
         </p>
 
-        <label htmlFor={`${ids}-profile`}>Configuration (JSON)</label>
-        <div className="actions">
-          <button type="button" onClick={() => setText(pretty(TEMPLATE))}>
-            Start from the template
-          </button>
-          {runtime.ext.admin ? (
-            <button type="button" disabled={copy.isPending} onClick={() => copy.mutate()}>
-              Copy this initiative&apos;s configuration
+        <details open={!global || undefined}>
+          <summary>Advanced configuration</summary>
+          <label htmlFor={`${ids}-profile`}>Configuration (JSON)</label>
+          <div className="actions">
+            <button type="button" disabled={busy} onClick={() => setText(pretty(TEMPLATE))}>
+              Start from the template
             </button>
-          ) : null}
-        </div>
-        <textarea
-          id={`${ids}-profile`}
-          className="code-editor"
-          rows={16}
-          value={text}
-          spellCheck={false}
-          aria-invalid={!parsed}
-          aria-describedby={`${ids}-profile-help`}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <p className={parsed ? 'meta' : 'meta field-error'} id={`${ids}-profile-help`}>
-          {parsed
-            ? 'The ID and name above replace the ones in this document.'
-            : 'This is not a JSON object yet. Fix it before validating.'}
-        </p>
-        {copyError ? (
-          <p className="state state-error" role="alert">
-            {copyError instanceof PlatformError && copyError.status === 403
-              ? 'You are not an administrator of this initiative, so its configuration cannot be copied.'
-              : describeError(copyError)}
+            {runtime.ext.admin && copyFrom ? (
+              <button type="button" disabled={busy} onClick={() => copy.mutate()}>
+                Copy this initiative&apos;s configuration
+              </button>
+            ) : null}
+          </div>
+          <textarea
+            id={`${ids}-profile`}
+            className="code-editor"
+            rows={16}
+            value={text}
+            disabled={busy}
+            spellCheck={false}
+            aria-invalid={!parsed}
+            aria-describedby={`${ids}-profile-help`}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <p className={parsed ? 'meta' : 'meta field-error'} id={`${ids}-profile-help`}>
+            {parsed
+              ? 'The ID and name above replace the ones in this document.'
+              : 'This is not a JSON object yet. Fix it before validating.'}
           </p>
-        ) : null}
+          {copyError ? (
+            <p className="state state-error" role="alert">
+              {copyError instanceof PlatformError && copyError.status === 403
+                ? 'You are not an administrator of this initiative, so its configuration cannot be copied.'
+                : describeError(copyError)}
+            </p>
+          ) : null}
+        </details>
 
         <div role="status">
           {result ? (
@@ -203,7 +239,7 @@ export function OnboardPage() {
         <div className="actions">
           <button
             type="button"
-            disabled={!ready || validate.isPending}
+            disabled={!ready || busy}
             onClick={() => {
               create.reset();
               validate.mutate(key);
@@ -214,7 +250,7 @@ export function OnboardPage() {
           <button
             type="button"
             className="primary"
-            disabled={!ready || !result?.valid || result.created || create.isPending}
+            disabled={!ready || !result?.valid || result.created || busy}
             onClick={() => {
               validate.reset();
               create.mutate();

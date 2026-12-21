@@ -8,7 +8,7 @@ describe('information architecture', () => {
   it('keeps everyday and administration destinations separate', () => {
     const everyday = everydayNav.map((item) => item.path);
     for (const item of adminNav) {
-      expect(item.path.startsWith('admin')).toBe(true);
+      expect(item.path.replace(/^\//, '').startsWith('admin')).toBe(true);
       expect(everyday).not.toContain(item.path);
     }
   });
@@ -27,7 +27,7 @@ describe('information architecture', () => {
     expect(labels({ admin: false, connections: true })).toEqual(['Connections', 'Models']);
     expect(labels({ admin: false, connections: false })).toEqual([]);
     expect(adminNavFor({ admin: true, connections: true, platformAdmin: true }).at(-1)?.label).toBe(
-      'Onboard initiative',
+      'Manage initiatives',
     );
   });
 

@@ -154,3 +154,25 @@ hide or show a button but cannot grant anything. The earlier audit-list probe is
 Not verified: a deployed environment, a real identity provider, real model providers and enterprise
 connectors, and the three capability agents the suite does not host (Code Analysis, Implementation,
 Verification).
+
+## Global initiative management
+
+The **Admin portal** link on the initiative chooser and **Manage initiatives** in the
+administrator sidebar open `/admin/initiatives`. It is gated by `platform.access` and does
+not require an existing initiative membership. The platform enforces the same global role
+on every operation.
+
+| Operation                   | Request                                                         | Result                                                 |
+| --------------------------- | --------------------------------------------------------------- | ------------------------------------------------------ |
+| `initiative.admin.list`     | `{}`                                                            | All registered initiatives, including disabled records |
+| `initiative.admin.get`      | `initiative_id`                                                 | Profile, status and configuration revision             |
+| `initiative.admin.validate` | `initiative_id`, `profile`                                      | Findings and validation result                         |
+| `initiative.admin.activate` | `initiative_id`, `profile`, `expected_revision`                 | Updated configuration and revision                     |
+| `initiative.admin.delete`   | `initiative_id`, `expected_revision`, `confirmation` (exact ID) | Disabled configuration                                 |
+
+Creation reuses `initiative.onboard`, with a default profile and the signed-in administrator
+as the initial administrator. An advanced editor is available for full profile configuration.
+Deletion is logical: active member access is refused and the initiative disappears from members'
+lists, while the ID, workspaces, revision history, memberships and audit data remain retained.
+The global administrator directory displays the deleted status and read-only profile. It does
+not cancel remote work already underway or delete external systems or data.

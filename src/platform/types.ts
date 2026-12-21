@@ -326,6 +326,28 @@ export interface Operations {
     };
     response: OnboardingResult;
   };
+  'initiative.admin.list': {
+    request: Record<string, never>;
+    response: { items: ManagedInitiative[] };
+  };
+  'initiative.admin.get': { request: InInitiative; response: ManagedInitiativeConfiguration };
+  'initiative.admin.validate': {
+    request: InInitiative & { profile: Record<string, unknown> };
+    response: {
+      initiative_id: string;
+      valid: boolean;
+      findings: OnboardingResult['findings'];
+      current_revision: number;
+    };
+  };
+  'initiative.admin.activate': {
+    request: InInitiative & { profile: Record<string, unknown>; expected_revision: number };
+    response: ManagedInitiativeConfiguration;
+  };
+  'initiative.admin.delete': {
+    request: InInitiative & { expected_revision: number; confirmation: string };
+    response: ManagedInitiativeConfiguration;
+  };
   'platform.access': { request: Record<string, never>; response: { platform_admin: boolean } };
   /** What this deployment can do and how its connections are doing. Either administrator. */
   'platform.status': { request: MaybeInitiative; response: PlatformStatus };
@@ -420,6 +442,22 @@ export interface Operations {
     request: { deployment_id: string; enabled: boolean; expected_revision: number };
     response: ModelView;
   };
+}
+
+export interface ManagedInitiative {
+  initiative_id: string;
+  name: string;
+  description?: string | null;
+  status: 'active' | 'disabled';
+  revision: number;
+}
+
+export interface ManagedInitiativeConfiguration {
+  initiative_id: string;
+  status: 'active' | 'disabled';
+  revision: number;
+  profile: Record<string, unknown>;
+  audit_recorded?: boolean | null;
 }
 
 export interface OnboardingResult {

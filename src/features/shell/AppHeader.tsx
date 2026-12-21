@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { usePlatform, useSession } from '../../app/PlatformContext';
+import { usePlatformAccess } from '../../app/useAccess';
 
 export function AppHeader({ children }: { children?: ReactNode }) {
   const { runtime, signOut } = usePlatform();
   const session = useSession();
+  const access = usePlatformAccess();
   return (
     <>
       <a className="skip" href="#main">
@@ -19,6 +21,7 @@ export function AppHeader({ children }: { children?: ReactNode }) {
         <Link to="/initiatives" className="brand">
           AI-DLC
         </Link>
+        {access.data?.platform_admin ? <Link to="/admin/initiatives">Admin portal</Link> : null}
         {children}
         <div className="account">
           <span>{session.displayName}</span>

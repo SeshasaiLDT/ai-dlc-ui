@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { usePlatform } from './PlatformContext';
+import { usePlatform, useSession } from './PlatformContext';
 
 export interface Access {
   /** The server says this caller may manage the initiative's configuration and read its audit. */
@@ -41,5 +41,17 @@ export function useAccess(initiativeId: string) {
       };
     },
     staleTime: 60_000,
+  });
+}
+
+/** Global administration is independent of membership in any particular initiative. */
+export function usePlatformAccess() {
+  const { call } = usePlatform();
+  const { subject } = useSession();
+  return useQuery({
+    queryKey: ['platform-access', subject],
+    queryFn: () => call('platform.access', {}),
+    staleTime: 60_000,
+    retry: false,
   });
 }

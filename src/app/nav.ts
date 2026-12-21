@@ -5,7 +5,7 @@
 export interface NavItem {
   id: string;
   label: string;
-  /** Path below `/i/:initiativeId`. */
+  /** Relative initiative path or absolute platform administration path. */
   path: string;
   /** Which server-granted access lists it. Administration items default to `admin`. */
   requires?: 'admin' | 'connections' | 'platformAdmin';
@@ -24,9 +24,9 @@ export const adminNav: readonly NavItem[] = [
   { id: 'models', label: 'Models', path: 'admin/models', requires: 'connections' },
   { id: 'audit', label: 'Audit history', path: 'admin/audit' },
   {
-    id: 'onboard',
-    label: 'Onboard initiative',
-    path: 'admin/onboard',
+    id: 'initiatives',
+    label: 'Manage initiatives',
+    path: '/admin/initiatives',
     requires: 'platformAdmin',
   },
 ];

@@ -570,3 +570,46 @@ test('a platform administrator validates a new initiative without creating it', 
   });
   expect(refused.status).toBe(403);
 });
+
+test('global initiative administration creates, edits and deletes through the real platform', async ({
+  page,
+  request,
+}) => {
+  const id = 'e2e-initiative-lifecycle';
+  await signIn(page, 'pat', '/initiatives');
+  await page.getByRole('link', { name: 'Admin portal' }).click();
+  await page.getByRole('link', { name: 'Create initiative' }).click();
+  await page.getByLabel('Initiative ID').fill(id);
+  await page.getByLabel('Name', { exact: true }).fill('Lifecycle example');
+  await page.getByLabel('Description').fill('Created in the global admin portal');
+  await page.getByLabel('First administrator').fill('ada');
+  await page.getByRole('button', { name: 'Validate' }).click();
+  await expect(page.getByText(/Validation passed/)).toBeVisible();
+  await page.getByRole('button', { name: 'Create initiative' }).click();
+  await expect(page.getByText(/Created\. ada/)).toBeVisible();
+  expect((await platform(request, 'ada', 'access.get', { initiative_id: id })).status).toBe(200);
+  expect((await platform(request, 'pat', 'access.get', { initiative_id: id })).status).toBe(403);
+  await page.getByRole('link', { name: 'All initiatives' }).click();
+  await page.getByRole('link', { name: 'Edit Lifecycle example' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Renamed lifecycle');
+  await page.getByRole('button', { name: 'Validate' }).click();
+  await expect(page.getByText('Validation passed.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText(/Saved revision 2/)).toBeVisible();
+  await page.getByRole('link', { name: 'All initiatives' }).click();
+  await page.getByRole('button', { name: 'Delete Renamed lifecycle' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Delete initiative' })).toBeDisabled();
+  await dialog.getByLabel(`Type ${id} to confirm`).fill(id);
+  await dialog.getByRole('button', { name: 'Delete initiative' }).click();
+  await expect(page.getByText(/Initiative deleted from active use/)).toBeVisible();
+  expect((await platform(request, 'ada', 'access.get', { initiative_id: id })).status).toBe(403);
+  const denied = await platform(request, 'ada', 'initiative.admin.list', {});
+  expect(denied.status).toBe(403);
+  const stored = await platform(request, 'pat', 'initiative.admin.get', { initiative_id: id });
+  expect(stored.body).toMatchObject({
+    status: 'disabled',
+    revision: 2,
+    profile: { initiative: { name: 'Renamed lifecycle' } },
+  });
+});

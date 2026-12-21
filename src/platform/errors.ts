@@ -69,6 +69,8 @@ const MESSAGES: Record<string, string> = {
   connection_in_use:
     'An initiative still uses this connection in a way this change would break. Remove or change that assignment first.',
   initiative_exists: 'An initiative with that ID already exists. Choose another ID.',
+  initiative_disabled: 'This initiative has been deleted from active use.',
+  invalid_confirmation: 'Type the initiative ID exactly to confirm deletion.',
   connection_test_failed:
     'The platform could not list targets with this connection. Test the connection to see why.',
   model_not_found: 'That model deployment was not found.',

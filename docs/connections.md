@@ -124,13 +124,17 @@ explains the ladder as the platform implements it: the routing model classifies;
 standard reasoning and moves to deep reasoning on the configured triggers, never back; independent
 review uses a deployment that differs as the review rules require.
 
-## Onboard initiative
+## Initiative management
 
-A platform administrator gives the new initiative an ID, a name and its first administrator, and a
-configuration as JSON (from a minimal template, or a copy of the configuration of the initiative
-being viewed). **Validate** asks the platform to check it without creating anything and lists the
+The global Admin portal is available to platform administrators at `/admin/initiatives`, even
+without membership in any initiative. A platform administrator can create an initiative with
+an ID, name, description and first administrator, using a minimal default profile. Advanced
+configuration is available as JSON. The older initiative-scoped onboarding screen also supports
+copying the currently selected initiative as a starting point. **Validate** asks the platform to check it without creating anything and lists the
 findings; **Create initiative** is available only after a passing validation of exactly what is
-shown. The first administrator manages the initiative from then on.
+shown. The first administrator manages its memberships. The global platform administrator can
+edit profiles through validated revision changes and delete initiatives from active use while
+retaining their history.
 
 ## Demo
 

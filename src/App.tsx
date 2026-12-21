@@ -4,7 +4,12 @@ import { PlatformProvider } from './app/PlatformContext';
 import { usePageChrome } from './app/usePageChrome';
 import { AuditHistoryPage } from './features/admin/AuditHistoryPage';
 import { ConfigurationPage } from './features/admin/ConfigurationPage';
-import { OnboardPage } from './features/admin/OnboardPage';
+import { OnboardForm, OnboardPage } from './features/admin/OnboardPage';
+import {
+  InitiativeEditPage,
+  InitiativeManagementPage,
+  PlatformAdminLayout,
+} from './features/admin/InitiativeManagement';
 import { RequireAdmin } from './features/admin/RequireAdmin';
 import { ApprovalsPage } from './features/approvals/ApprovalsPage';
 import { ArtifactPage } from './features/artifacts/ArtifactPage';
@@ -36,6 +41,12 @@ export function AppRoutes() {
       <Route path="/signin/callback" element={<SignInCallback />} />
       <Route element={<RequireSession />}>
         <Route path="/initiatives" element={<InitiativesPage />} />
+        <Route path="/admin" element={<PlatformAdminLayout />}>
+          <Route index element={<Navigate to="initiatives" replace />} />
+          <Route path="initiatives" element={<InitiativeManagementPage />} />
+          <Route path="initiatives/new" element={<OnboardForm global />} />
+          <Route path="initiatives/:initiativeId" element={<InitiativeEditPage />} />
+        </Route>
         <Route path="/i/:initiativeId" element={<InitiativeLayout />}>
           <Route index element={<Navigate to="chat" replace />} />
           <Route path="chat" element={<NewChatPage />} />
