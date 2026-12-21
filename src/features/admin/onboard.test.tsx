@@ -68,7 +68,7 @@ describe('onboarding an initiative', () => {
     renderApp(PAGE, { persona: 'riley' });
     expect(await screen.findByRole('alert')).toHaveTextContent('do not have administration access');
     const nav = await screen.findByRole('navigation', { name: 'Primary' });
-    expect(within(nav).queryByRole('link', { name: 'Onboard initiative' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Manage initiatives' })).toBeNull();
     const refused = await platform('riley', 'initiative.onboard', {
       initiative_id: 'gamma',
       administrator_id: 'riley',

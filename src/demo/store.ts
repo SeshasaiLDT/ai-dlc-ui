@@ -29,6 +29,7 @@ export type StoredApproval = Omit<ToolApproval, 'can_decide'> & { initiative_id:
 export interface DemoState extends ConnectionState {
   models: StoredModel[];
   revisions: Record<string, Revision[]>;
+  disabledInitiatives?: string[];
   approvals: StoredApproval[];
   artifacts: StoredArtifact[];
   sequence: number;
@@ -72,6 +73,7 @@ function initial(): DemoState {
     audit: [],
     artifacts: [],
     approvals: [seedApproval()],
+    disabledInitiatives: [],
     revisions: {
       'atlas-travel': [seedRevision('atlas-travel', 'Atlas Travel')],
       'field-operations': [seedRevision('field-operations', 'Field Operations')],
@@ -117,6 +119,7 @@ export function personaFor(token: string): Persona {
 
 export function grantFor(persona: Persona, initiativeId: unknown) {
   const id = String(initiativeId);
+  if (load().disabledInitiatives?.includes(id)) fail(403, 'authorization_failed');
   const role =
     persona.memberships[id] ??
     (load().onboarded.some(

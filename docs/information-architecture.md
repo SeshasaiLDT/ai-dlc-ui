@@ -7,6 +7,9 @@ execution internals are never part of navigation.
 
 ```text
 Sign in
+├── Admin portal                         /admin/initiatives (platform administrators)
+│   ├── Create initiative                /admin/initiatives/new
+│   └── Edit initiative                  /admin/initiatives/:initiativeId
 └── Choose initiative                    /initiatives
     └── Initiative (always shown in the header)      /i/:initiativeId
         ├── Workspaces                   /workspaces
@@ -22,10 +25,11 @@ Sign in
             ├── Connections              /admin/connections   (may manage connections)
             ├── Models                   /admin/models        (may manage connections)
             ├── Audit history            /admin/audit
-            └── Onboard initiative       /admin/onboard       (platform administrators)
+            └── Manage initiatives       /admin/initiatives   (global platform administration)
 ```
 
-Every protected URL carries the initiative ID, so reloads and shared links keep their context.
+Initiative-scoped URLs carry the initiative ID, so reloads and shared links keep their context.
+The global admin portal is available before selecting an initiative.
 The header states the active initiative and, inside a workspace, the workspace.
 
 ## Conversation first
@@ -56,7 +60,8 @@ Administration is a separate navigation group in the sidebar, below Work, and be
 rest of it: it collapses with the sidebar on wide screens and sits in the drawer on narrow ones,
 which closes after a choice. Each entry is listed only when the platform's `access.get` answer
 grants it: Configuration and Audit history for `can_manage_configuration`, Connections and Models
-for `can_manage_connections`, Onboard initiative for `platform_admin`. A platform that does not
+for `can_manage_connections`, Manage initiatives for `platform_admin`. The initiative chooser
+also links to the global admin portal when `platform.access` grants access. A platform that does not
 answer the newer flags is treated as not granting them. The entry for the page being shown is
 marked as current, and only that one. Hiding an entry is a convenience; the platform enforces
 authorization on every request, and a refused request shows the no-access message, never an empty

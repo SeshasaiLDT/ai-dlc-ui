@@ -230,7 +230,102 @@ function shape(profile: Partial<InitiativeProfile> | null): ValidationFinding[] 
   ];
 }
 
+function managed(context: Parameters<PlatformHandler>[0], id: string) {
+  if (!context.persona.platformAdmin) fail(403, 'authorization_failed');
+  const revisions = context.state.revisions[id] ?? fail(404, 'initiative_not_found');
+  const current = revisions[revisions.length - 1];
+  return {
+    revisions,
+    current,
+    view: {
+      initiative_id: id,
+      status: context.state.disabledInitiatives?.includes(id) ? 'disabled' : 'active',
+      revision: current.revision,
+      profile: current.profile,
+    },
+  };
+}
+
 export const onboardOperations: Record<string, PlatformHandler> = {
+  'initiative.admin.list': (context) => {
+    if (!context.persona.platformAdmin) fail(403, 'authorization_failed');
+    return {
+      items: Object.keys(context.state.revisions)
+        .sort()
+        .map((id) => {
+          const { view, current } = managed(context, id);
+          return {
+            initiative_id: id,
+            status: view.status,
+            revision: view.revision,
+            name: current.profile.initiative.name,
+            description: current.profile.initiative.description ?? '',
+          };
+        }),
+    };
+  },
+  'initiative.admin.get': (context, request) => managed(context, request.initiative_id).view,
+  'initiative.admin.validate': (context, request) => {
+    const { view, current } = managed(context, request.initiative_id);
+    if (view.status === 'disabled') fail(409, 'initiative_disabled');
+    const findings = shape(request.profile);
+    if (!findings.length)
+      findings.push(...check(request.initiative_id, request.profile, current.profile).findings);
+    return {
+      initiative_id: request.initiative_id,
+      current_revision: view.revision,
+      valid: !findings.some((f) => f.severity === 'error'),
+      findings,
+    };
+  },
+  'initiative.admin.activate': (context, request) => {
+    const { view, current, revisions } = managed(context, request.initiative_id);
+    if (view.status === 'disabled') fail(409, 'initiative_disabled');
+    if (view.revision !== request.expected_revision) fail(409, 'stale_revision');
+    if (
+      shape(request.profile).length ||
+      check(request.initiative_id, request.profile, current.profile).findings.some(
+        (f) => f.severity === 'error',
+      )
+    )
+      fail(409, 'validation_failed');
+    const revision = {
+      revision: view.revision + 1,
+      reason: 'updated' as const,
+      created_at: now(),
+      source_revision: null,
+      profile: request.profile,
+    };
+    revisions.push(revision);
+    return {
+      ...view,
+      revision: revision.revision,
+      profile: revision.profile,
+      audit_recorded: auditPlatform(
+        context,
+        'initiative.configuration_activated',
+        'initiative',
+        request.initiative_id,
+      ),
+    };
+  },
+  'initiative.admin.delete': (context, request) => {
+    const { view } = managed(context, request.initiative_id);
+    if (request.confirmation !== request.initiative_id) fail(400, 'invalid_confirmation');
+    if (view.revision !== request.expected_revision) fail(409, 'stale_revision');
+    if (view.status === 'disabled') return view;
+    (context.state.disabledInitiatives ??= []).push(request.initiative_id);
+    return {
+      ...view,
+      status: 'disabled',
+      audit_recorded: auditPlatform(
+        context,
+        'initiative.deleted',
+        'initiative',
+        request.initiative_id,
+      ),
+    };
+  },
   'initiative.onboard': (context, request) => {
     const { state, persona } = context;
     if (!persona.platformAdmin) fail(403, 'authorization_failed');

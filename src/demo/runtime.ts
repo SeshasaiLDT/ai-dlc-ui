@@ -153,12 +153,22 @@ export function createDemoRuntime(): Runtime {
       initiatives: {
         async list(token) {
           const persona = personaFor(token);
+          const state = load();
           return [
             ...INITIATIVES.filter((item) => persona.memberships[item.initiative_id]),
-            ...load()
-              .onboarded.filter((item) => item.administrator_id === persona.id)
+            ...state.onboarded
+              .filter((item) => item.administrator_id === persona.id)
               .map(({ initiative_id, name }) => ({ initiative_id, name, description: '' })),
-          ];
+          ]
+            .filter((item) => !state.disabledInitiatives?.includes(item.initiative_id))
+            .map((item) => {
+              const identity = state.revisions[item.initiative_id]?.at(-1)?.profile.initiative;
+              return {
+                ...item,
+                name: identity?.name ?? item.name,
+                description: identity?.description ?? item.description,
+              };
+            });
         },
       },
     },

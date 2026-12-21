@@ -25,7 +25,10 @@ function NavGroup({
       <ul>
         {items.map((item) => (
           <li key={item.id}>
-            <NavLink to={`${base}/${item.path}`} end={item.path === 'admin'}>
+            <NavLink
+              to={item.path.startsWith('/') ? item.path : `${base}/${item.path}`}
+              end={item.path === 'admin'}
+            >
               {item.label}
             </NavLink>
           </li>
